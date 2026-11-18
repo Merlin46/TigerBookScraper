@@ -28,7 +28,7 @@ def get_authenticated_context(headless: bool = False) -> BrowserContext:
 
     # Navigate to TigerBook (which will trigger CAS redirect if not logged in)
     print("[*] Navigating to TigerBook...")
-    page.goto("https://collface.deptcpanel.princeton.edu/")
+    page.goto("https://tigernet.princeton.edu/people")
 
     # Check if we got redirected to CAS
     if "fed.princeton.edu" in page.url:
@@ -72,7 +72,7 @@ def _perform_cas_login(page: Page):
             print("[!] >>> DUO 2FA DETECTED <<< Please approve the push notification on your phone!")
             # Wait until the browser completely exits CAS and Duo domains
             page.wait_for_function(
-                "() => !window.location.href.includes('cas.princeton.edu') && !window.location.href.includes('duo')",
+                "() => !window.location.href.includes('fed.princeton.edu') && !window.location.href.includes('duo')",
                 timeout=60000
             )
             print("[+] Duo 2FA approved successfully.")
@@ -83,7 +83,7 @@ def _perform_cas_login(page: Page):
 
     # Allow the final redirect to settle
     try:
-        page.wait_for_url("**/collface.deptcpanel.princeton.edu/**", timeout=30000)
+        page.wait_for_url("**/tigernet.princeton.edu/people**", timeout=30000)
     except Exception:
         pass
 
