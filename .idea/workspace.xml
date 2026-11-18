@@ -4,16 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="1d495295-4921-4c6a-8027-d38cc1e4e4a2" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/.env.example" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/TigerBookScraper.iml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/inspectionProfiles/profiles_settings.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/__init___.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/auth.py" afterDir="false" />
+    <list default="true" id="1d495295-4921-4c6a-8027-d38cc1e4e4a2" name="Changes" comment="Edited url to direct to alumni tigerbook, not student facebook">
+      <change afterPath="$PROJECT_DIR$/src/scraper.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/__init___.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/main.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -91,6 +85,44 @@
       <option name="presentableId" value="Default" />
       <updated>1792106080300</updated>
     </task>
+    <task id="LOCAL-00001" summary="Added authentication in auth.py. Handles CAS, needs to be modified to handle duo. Added test script to print webpage title in __init__.py.">
+      <option name="closed" value="true" />
+      <created>1795022552972</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1795022552972</updated>
+    </task>
+    <task id="LOCAL-00002" summary="Edited url to direct to alumni tigerbook, not student facebook">
+      <option name="closed" value="true" />
+      <created>1795024680272</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1795024680272</updated>
+    </task>
+    <option name="localTasksCounter" value="3" />
     <servers />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="Added authentication in auth.py. Handles CAS, needs to be modified to handle duo. Added test script to print webpage title in __init__.py." />
+    <MESSAGE value="Edited url to direct to alumni tigerbook, not student facebook" />
+    <option name="LAST_COMMIT_MESSAGE" value="Edited url to direct to alumni tigerbook, not student facebook" />
+  </component>
+  <component name="XDebuggerManager">
+    <breakpoint-manager>
+      <breakpoints>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/src/auth.py</url>
+          <line>10</line>
+          <option name="timeStamp" value="1" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/src/scraper.py</url>
+          <line>25</line>
+          <option name="timeStamp" value="3" />
+        </line-breakpoint>
+      </breakpoints>
+    </breakpoint-manager>
   </component>
 </project>
