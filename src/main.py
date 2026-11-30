@@ -1,12 +1,27 @@
 import argparse
 import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 from src.auth import get_authenticated_context, close_authenticated_session
-from src.scraper import run_scraper, discover_profiles
+from src.checkpoint import prepare_checkpoint
+from src.scraper import run_scraper, discover_profiles, scrape_profiles_data
 
 load_dotenv()
 
+def prepare_all_checkpoints(output_path: str, resume: bool) -> None:
+    """Prepares Phase 1 (URL discovery) and Phase 2 (profile data) checkpoint files."""
+    out_dir = Path(output_path).parent
+    prepare_checkpoint(
+        checkpoint_path=out_dir / "discovered_urls.jsonl",
+        resume=resume,
+        label="Phase 1 URL checkpoint",
+    )
+    prepare_checkpoint(
+        checkpoint_path=out_dir / "checkpoint_profiles.jsonl",
+        resume=resume,
+        label="Phase 2 profile checkpoint",
+    )
 
 def main():
     parser = argparse.ArgumentParser(description="TigerBook Directory Scraper")
@@ -30,7 +45,15 @@ def main():
         help="Path to save the final CSV output."
     )
 
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume from an existing checkpoint_profiles.jsonl instead of starting fresh.",
+    )
+
     args = parser.parse_args()
+
+    prepare_all_checkpoints(output_path=args.output, resume=args.resume)
 
     print(f"[*] Starting scraper with parameters:")
     print(f"    - Headless mode: {args.headless}")
@@ -58,7 +81,7 @@ def main():
         profile_urls = discover_profiles(page, limit=args.limit)
 
         if profile_urls:
-            run_scraper(page, profile_urls, output_path=args.output)
+            scrape_profiles_data(page, profile_urls, output_path=args.output)
         else:
             print("[!] No profile URLs were discovered. Check selectors or permissions.")
 

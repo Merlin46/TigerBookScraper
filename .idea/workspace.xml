@@ -4,9 +4,9 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="1d495295-4921-4c6a-8027-d38cc1e4e4a2" name="Changes" comment="main.py: added args for testing, headless browser, output path&#10;scraoer.py: wrote baseplate code for scraper, split into 3 functions. 2 phase scraping (scraping all profiles, then individually deep scraping each profile). Incorporated CLI args. Deep scraping not yet implemented">
+    <list default="true" id="1d495295-4921-4c6a-8027-d38cc1e4e4a2" name="Changes" comment="Added finally blocks to close headless browser upon task completion. Added error handling to close all processes if interrupted.">
+      <change afterPath="$PROJECT_DIR$/src/checkpoint.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/auth.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/auth.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/main.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/scraper.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/scraper.py" afterDir="false" />
     </list>
@@ -111,14 +111,23 @@
       <option name="project" value="LOCAL" />
       <updated>1795033525397</updated>
     </task>
-    <option name="localTasksCounter" value="4" />
+    <task id="LOCAL-00004" summary="Added finally blocks to close headless browser upon task completion. Added error handling to close all processes if interrupted.">
+      <option name="closed" value="true" />
+      <created>1796009067415</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1796009067415</updated>
+    </task>
+    <option name="localTasksCounter" value="5" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="Added authentication in auth.py. Handles CAS, needs to be modified to handle duo. Added test script to print webpage title in __init__.py." />
     <MESSAGE value="Edited url to direct to alumni tigerbook, not student facebook" />
     <MESSAGE value="main.py: added args for testing, headless browser, output path&#10;scraoer.py: wrote baseplate code for scraper, split into 3 functions. 2 phase scraping (scraping all profiles, then individually deep scraping each profile). Incorporated CLI args. Deep scraping not yet implemented" />
-    <option name="LAST_COMMIT_MESSAGE" value="main.py: added args for testing, headless browser, output path&#10;scraoer.py: wrote baseplate code for scraper, split into 3 functions. 2 phase scraping (scraping all profiles, then individually deep scraping each profile). Incorporated CLI args. Deep scraping not yet implemented" />
+    <MESSAGE value="Added finally blocks to close headless browser upon task completion. Added error handling to close all processes if interrupted." />
+    <option name="LAST_COMMIT_MESSAGE" value="Added finally blocks to close headless browser upon task completion. Added error handling to close all processes if interrupted." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
@@ -127,11 +136,6 @@
           <url>file://$PROJECT_DIR$/src/auth.py</url>
           <line>10</line>
           <option name="timeStamp" value="1" />
-        </line-breakpoint>
-        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
-          <url>file://$PROJECT_DIR$/src/scraper.py</url>
-          <line>26</line>
-          <option name="timeStamp" value="3" />
         </line-breakpoint>
       </breakpoints>
     </breakpoint-manager>

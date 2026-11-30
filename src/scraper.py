@@ -1,50 +1,102 @@
 import csv
+import random
 import time
 import json
+import re
 from playwright.sync_api import Page
 from pathlib import Path
 
+from src.checkpoint import load_checkpoint_items, flush_if_due, flush_remaining
 
-def discover_profiles(page: Page, limit: int) -> list[str]:
+
+def _normalize_key(label: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9]+", "_", label.strip().lower()).strip("_")
+    return cleaned
+
+def discover_profiles(
+    page: Page,
+    limit: int | None = None,
+    output_path: str = "data/tigerbook_output.csv",
+    checkpoint_interval: int = 200,
+) -> list[str]:
+
     """
     Phase 1: Scroll/paginate through directory list to collect all unique profile URLs.
     """
     print("[*] Starting Phase 1: Discovering profile links...")
-    page.goto("https://tigerbook.princeton.edu/directory")  # Adjust to actual directory list URL
+    url_checkpoint = Path(output_path).parent / "discovered_urls.jsonl"
 
-    profile_urls = set()
-    last_count = 0
+    existing_records, seen_urls = load_checkpoint_items(
+        url_checkpoint,
+        key_fn=lambda rec: rec.get("url") if isinstance(rec, dict) else None,
+    )
+    ordered_urls: list[str] = [
+        str(rec["url"]) for rec in existing_records if isinstance(rec, dict) and rec.get("url")
+    ]
+    if ordered_urls:
+        print(
+            f"[*] Loaded {len(ordered_urls)} previously discovered URLs from checkpoint."
+        )
+
+    if limit and len(ordered_urls) >= limit:
+        return ordered_urls[:limit]
+
+    page.goto("https://tigerbook.princeton.edu/directory", wait_until="domcontentloaded")
+    page.wait_for_load_state("networkidle")
+
+    pending_url_batch: list[dict[str, str]] = []
+    last_count = len(ordered_urls)
     scroll_attempts = 0
-    # To prevent infinite scrolling
     max_scroll_attempts = 500
 
-    # Scroll loop to load all profiles into the DOM, accounts for limit
-    while scroll_attempts < max_scroll_attempts and (not limit or len(profile_urls) < limit):
+    while scroll_attempts < max_scroll_attempts:
         page.evaluate("window.scrollTo(0, document.body.scrollHeight);")
-        time.sleep(1.5)  # Allow chunked items to render
+        time.sleep(1.5)
 
         link_elements = page.locator("a[data-testid='react-link-element']")
         count = link_elements.count()
 
-        # Collect hrefs matching user paths
         for i in range(count):
             href = link_elements.nth(i).get_attribute("href")
             if href and href.startswith("/users/"):
-                profile_urls.add(f"https://tigerbook.princeton.edu{href}")
+                full_url = f"https://tigerbook.princeton.edu{href}"
+                if full_url not in seen_urls:
+                    seen_urls.add(full_url)
+                    ordered_urls.append(full_url)
+                    pending_url_batch.append({"url": full_url})
 
-        if limit and len(profile_urls) >= limit:
+                    flush_if_due(
+                        url_checkpoint,
+                        pending_url_batch,
+                        interval=checkpoint_interval,
+                        on_flush=lambda n: print(
+                            f"[+] Phase 1 checkpoint saved (+{n} URLs; total unique: {len(ordered_urls)})."
+                        ),
+                    )
+
+                    if limit and len(ordered_urls) >= limit:
+                        break
+
+        if limit and len(ordered_urls) >= limit:
             print(f"[+] Reached user-defined limit of {limit} profiles.")
             break
 
-        if len(profile_urls) == last_count:
-            scroll_attempts += 1  # Increment if no new profiles loaded
+        if len(ordered_urls) == last_count:
+            scroll_attempts += 1
         else:
-            scroll_attempts = 0  # Reset if we found new profiles
-            last_count = len(profile_urls)
-            print(f"[*] Discovered {len(profile_urls)} unique profiles so far...")
+            scroll_attempts = 0
+            last_count = len(ordered_urls)
+            print(f"[*] Discovered {len(ordered_urls)} unique profiles so far...")
 
-    urls_list = list(profile_urls)
+    flush_remaining(
+        url_checkpoint,
+        pending_url_batch,
+        on_flush=lambda n: print(
+            f"[+] Phase 1 final checkpoint flushed (+{n} URLs; total unique: {len(ordered_urls)})."
+        ),
+    )
 
+    urls_list = ordered_urls[:limit] if limit else ordered_urls
     print(f"[+] Phase 1 complete. Total profiles queued for scraping: {len(urls_list)}")
     return urls_list
 
@@ -57,98 +109,162 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
     page.goto(url, timeout=15000)
     page.wait_for_selector("[data-testid='user-presentation'], main, div", timeout=5000)
 
-    profile_dict = {"profile_url": url, "scraped_index": idx}
+    profile_dict: dict[str, object] = {
+        "profile_url": url,
+        "scraped_index": idx,
+    }
 
-    # Extract text content dynamically from the page blocks
-    text_blocks = page.locator("div, span, p").all_inner_texts()
-    # (You can add specific key-value parsing logic here based on your target fields)
+    for key, val in raw_data.items():
+        norm_key = _normalize_key(key)
+        if not norm_key or norm_key in {"profile_url", "scraped_index"}:
+            continue
 
-    time.sleep(1.0)  # Rate limiting throttle
+        cleaned_val = "" if val is None else re.sub(r"\s+", " ", str(val)).strip()
+
+        if norm_key in profile_dict and profile_dict[norm_key] != cleaned_val:
+            if cleaned_val and cleaned_val not in str(profile_dict[norm_key]):
+                profile_dict[norm_key] = f"{profile_dict[norm_key]} | {cleaned_val}"
+        else:
+            profile_dict[norm_key] = cleaned_val
+
+    time.sleep(random.uniform(1.0, 2.5))
     return profile_dict
 
 
-def scrape_profiles_data(page: Page, profile_urls: list[str], output_path: str):
+def scrape_profiles_data(
+    page: Page,
+    profile_urls: list[str],
+    output_path: str,
+    checkpoint_interval: int = 50,
+) -> None:
     """
-    Phase 2: Visit each profile URL, extract deep details, handle errors,
-    retry failed profiles, and export both success and inaccessible CSVs.
+    Phase 2: Visit each profile URL, checkpoint every `checkpoint_interval` profiles,
+    retry failed profiles, export `Inaccessible_Profiles.csv` if any still fail,
+    and write the unified UTF-8 CSV.
     """
     print("[*] Starting Phase 2: Extracting deep profile details...")
 
-    all_profiles_data = []
-    all_keys = set()
-    failed_attempts = []  # Stores tuples of (url, index, error_message)
-
     output_file = Path(output_path)
     output_file.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint_path = output_file.parent / "checkpoint_profiles.jsonl"
 
-    # --- FIRST PASS ---
+    _, already_scraped_urls = load_checkpoint_items(checkpoint_path)
+    if already_scraped_urls:
+        print(
+            f"[*] Resuming from checkpoint: {len(already_scraped_urls)} profiles already saved."
+        )
+
+    pending_batch: list[dict] = []
+    failed_attempts: list[tuple[str, int, str]] = []
+    newly_saved_count = 0
+
     for idx, url in enumerate(profile_urls, 1):
+        if url in already_scraped_urls:
+            continue
+
         try:
             profile_dict = _scrape_single_profile(page, url, idx)
-            all_profiles_data.append(profile_dict)
-            all_keys.update(profile_dict.keys())
+            pending_batch.append(profile_dict)
+            already_scraped_urls.add(url)
+            newly_saved_count += 1
 
-            if idx % 100 == 0:
-                print(f"[*] Progress: Successfully scraped {idx}/{len(profile_urls)} profiles.")
+            flush_if_due(
+                checkpoint_path,
+                pending_batch,
+                interval=checkpoint_interval,
+                on_flush=lambda n: print(
+                    f"[+] Phase 2 checkpoint saved (+{n} profiles; {newly_saved_count} new this run)."
+                ),
+            )
 
         except Exception as e:
             print(f"[!] Error scraping profile {url}: {e}")
             failed_attempts.append((url, idx, str(e)))
             continue
 
-    # --- RETRY PASS FOR FAILED PROFILES ---
-    still_failed = []
+    flush_remaining(
+        checkpoint_path,
+        pending_batch,
+        on_flush=lambda n: print(
+            f"[+] Phase 2 final checkpoint flushed (+{n} profiles; {newly_saved_count} new this run)."
+        ),
+    )
+
+    still_failed: list[dict] = []
     if failed_attempts:
-        print(f"\n[!] Encountered {len(failed_attempts)} failed profiles. Initiating retry pass...")
+        print(
+            f"\n[!] Encountered {len(failed_attempts)} failed profiles. Initiating retry pass..."
+        )
+        retry_batch: list[dict] = []
 
         for url, idx, original_error in failed_attempts:
+            if url in already_scraped_urls:
+                continue
             print(f"[*] Retrying profile: {url}...")
             try:
-                # Add a slightly longer buffer delay before retrying
                 time.sleep(2.0)
                 profile_dict = _scrape_single_profile(page, url, idx)
-                all_profiles_data.append(profile_dict)
-                all_keys.update(profile_dict.keys())
+                retry_batch.append(profile_dict)
+                already_scraped_urls.add(url)
                 print(f"[+] Retry successful for: {url}")
+
+                flush_if_due(
+                    checkpoint_path,
+                    retry_batch,
+                    interval=checkpoint_interval,
+                    on_flush=lambda n: print(f"[+] Retry checkpoint saved (+{n} profiles)."),
+                )
+
             except Exception as retry_error:
                 print(f"[!] Retry failed for {url}: {retry_error}")
-                still_failed.append({
-                    "profile_url": url,
-                    "scraped_index": idx,
-                    "initial_error": original_error,
-                    "retry_error": str(retry_error)
-                })
+                still_failed.append(
+                    {
+                        "profile_url": url,
+                        "scraped_index": idx,
+                        "initial_error": original_error,
+                        "retry_error": str(retry_error),
+                    }
+                )
+
+        flush_remaining(
+            checkpoint_path,
+            retry_batch,
+            on_flush=lambda n: print(f"[+] Retry final checkpoint flushed (+{n} profiles)."),
+        )
     else:
         print("[+] First pass completed with 0 errors!")
 
-    # --- EXPORT SUCCESSFUL PROFILES TO MAIN CSV ---
-    print(f"\n[*] Writing successful data to {output_path}...")
-    fieldnames = sorted(list(all_keys)) if all_keys else ["profile_url", "scraped_index"]
+    all_profiles_data, _ = load_checkpoint_items(checkpoint_path)
+    all_keys: set[str] = {"profile_url", "scraped_index"}
+    for row in all_profiles_data:
+        all_keys.update(row.keys())
+
+    fieldnames = sorted(all_keys)
+    print(f"\n[*] Writing {len(all_profiles_data)} profiles to {output_path}...")
 
     with open(output_file, mode="w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
         for row in all_profiles_data:
-            cleaned_row = {k: v if v is not None else "" for k, v in row.items()}
+            cleaned_row = {
+                k: "" if row.get(k) is None else str(row.get(k)) for k in fieldnames
+            }
             writer.writerow(cleaned_row)
 
     print(f"[+] Successfully exported valid profiles to {output_path}")
 
-    # --- EXPORT INACCESSIBLE PROFILES TO SEPARATE CSV ---
     if still_failed:
         inaccessible_path = output_file.parent / "Inaccessible_Profiles.csv"
-        print(f"[!] Exporting {len(still_failed)} permanently inaccessible profiles to {inaccessible_path}...")
-
+        print(
+            f"[!] Exporting {len(still_failed)} permanently inaccessible profiles to {inaccessible_path}..."
+        )
         with open(inaccessible_path, mode="w", encoding="utf-8", newline="") as f:
-            fieldnames = ["profile_url", "scraped_index", "initial_error", "retry_error"]
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            err_fields = ["profile_url", "scraped_index", "initial_error", "retry_error"]
+            writer = csv.DictWriter(f, fieldnames=err_fields)
             writer.writeheader()
             for row in still_failed:
                 writer.writerow(row)
         print(f"[+] Inaccessible profiles log saved to {inaccessible_path}")
     else:
         print("[+] Zero inaccessible profiles! All retries succeeded.")
-
-def run_scraper(page, profile_urls, output_path):
-    scrape_profiles_data(page, profile_urls, output_path)
 
