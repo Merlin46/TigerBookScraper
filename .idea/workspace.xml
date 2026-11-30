@@ -4,11 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="1d495295-4921-4c6a-8027-d38cc1e4e4a2" name="Changes" comment="Added finally blocks to close headless browser upon task completion. Added error handling to close all processes if interrupted.">
-      <change afterPath="$PROJECT_DIR$/src/checkpoint.py" afterDir="false" />
+    <list default="true" id="1d495295-4921-4c6a-8027-d38cc1e4e4a2" name="Changes" comment="Added checkpoint saving. Created Checkpoint.py which contains reusable functions to save profile urls to a json file. Scraper.py edited to add checkpoint flushing logic (every 200 profiles for page 1, 50 profiles for page 2). Main.py edited to add CLI argument to resume/restart scraper runs, eliminate need for run_scraper function in scraper.py">
+      <change afterPath="$PROJECT_DIR$/readme.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/scraper.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/scraper.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -71,6 +70,9 @@
     <key name="CopyFile.RECENT_KEYS">
       <recent name="$PROJECT_DIR$" />
     </key>
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="$PROJECT_DIR$" />
+    </key>
   </component>
   <component name="SharedIndexes">
     <attachedChunks>
@@ -119,7 +121,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796009067415</updated>
     </task>
-    <option name="localTasksCounter" value="5" />
+    <task id="LOCAL-00005" summary="Added checkpoint saving. Created Checkpoint.py which contains reusable functions to save profile urls to a json file. Scraper.py edited to add checkpoint flushing logic (every 200 profiles for page 1, 50 profiles for page 2). Main.py edited to add CLI argument to resume/restart scraper runs, eliminate need for run_scraper function in scraper.py">
+      <option name="closed" value="true" />
+      <created>1796010697960</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1796010697960</updated>
+    </task>
+    <option name="localTasksCounter" value="6" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -127,7 +137,8 @@
     <MESSAGE value="Edited url to direct to alumni tigerbook, not student facebook" />
     <MESSAGE value="main.py: added args for testing, headless browser, output path&#10;scraoer.py: wrote baseplate code for scraper, split into 3 functions. 2 phase scraping (scraping all profiles, then individually deep scraping each profile). Incorporated CLI args. Deep scraping not yet implemented" />
     <MESSAGE value="Added finally blocks to close headless browser upon task completion. Added error handling to close all processes if interrupted." />
-    <option name="LAST_COMMIT_MESSAGE" value="Added finally blocks to close headless browser upon task completion. Added error handling to close all processes if interrupted." />
+    <MESSAGE value="Added checkpoint saving. Created Checkpoint.py which contains reusable functions to save profile urls to a json file. Scraper.py edited to add checkpoint flushing logic (every 200 profiles for page 1, 50 profiles for page 2). Main.py edited to add CLI argument to resume/restart scraper runs, eliminate need for run_scraper function in scraper.py" />
+    <option name="LAST_COMMIT_MESSAGE" value="Added checkpoint saving. Created Checkpoint.py which contains reusable functions to save profile urls to a json file. Scraper.py edited to add checkpoint flushing logic (every 200 profiles for page 1, 50 profiles for page 2). Main.py edited to add CLI argument to resume/restart scraper runs, eliminate need for run_scraper function in scraper.py" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
