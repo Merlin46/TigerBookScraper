@@ -1,7 +1,9 @@
 import argparse
+import sys
+
 from dotenv import load_dotenv
-from src.auth import get_authenticated_context
-from src.scraper import run_scraper
+from src.auth import get_authenticated_context, close_authenticated_session
+from src.scraper import run_scraper, discover_profiles
 
 load_dotenv()
 
@@ -38,9 +40,35 @@ def main():
     # 1. Authenticate via Playwright
     context = get_authenticated_context(headless=args.headless)
 
-    # 2. Kick off scraping logic...
-    page = context.new_page()
-    run_scraper(page, limit=args.limit, output_path=args.output)
+    playwright = None
+    browser = None
+    context = None
+    page = None
+
+    try:
+        try:
+            playwright, browser, context = get_authenticated_context(
+                headless=args.headless
+            )
+        except Exception as auth_err:
+            print(f"[!] Authentication / session startup failed: {auth_err}")
+            sys.exit(1)
+        page = context.new_page()
+
+        profile_urls = discover_profiles(page, limit=args.limit)
+
+        if profile_urls:
+            run_scraper(page, profile_urls, output_path=args.output)
+        else:
+            print("[!] No profile URLs were discovered. Check selectors or permissions.")
+
+    finally:
+        if page is not None:
+            try:
+                page.close()
+            except Exception as e:
+                print(f"[!] Error closing page: {e}")
+        close_authenticated_session(playwright, browser, context)
 
 
 if __name__ == "__main__":

@@ -149,6 +149,6 @@ def scrape_profiles_data(page: Page, profile_urls: list[str], output_path: str):
     else:
         print("[+] Zero inaccessible profiles! All retries succeeded.")
 
-def run_scraper(page, limit, output_path):
-    scrape_profiles_data(page, discover_profiles(page, limit), output_path)
+def run_scraper(page, profile_urls, output_path):
+    scrape_profiles_data(page, profile_urls, output_path)
 

@@ -1,8 +1,8 @@
 import os
 import json
 from pathlib import Path
-from playwright.sync_api import sync_playwright, Page, BrowserContext
 from dotenv import load_dotenv
+from playwright.sync_api import Browser, BrowserContext, Page, Playwright, sync_playwright
 
 # Path to store session cookies for reuse across runs
 SESSION_FILE = Path("data/session_state.json")
@@ -33,7 +33,7 @@ def get_authenticated_context(headless: bool = False) -> BrowserContext:
     # Check if we got redirected to CAS
     if "fed.princeton.edu" in page.url:
         print("[*] CAS login required. Entering credentials...")
-        _perform_cas_login(page)
+        perform_cas_login(page)
 
         # Save session state after successful login/2FA
         SESSION_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -43,7 +43,7 @@ def get_authenticated_context(headless: bool = False) -> BrowserContext:
     return context
 
 
-def _perform_cas_login(page: Page):
+def perform_cas_login(page: Page):
     """
     Fills in Princeton NetID credentials and handles form submission.
     """
@@ -88,3 +88,21 @@ def _perform_cas_login(page: Page):
         pass
 
     print("[*] CAS login sequence finished.")
+
+def close_authenticated_session(
+    playwright: Playwright | None,
+    browser: Browser | None,
+    context: BrowserContext | None,
+) -> None:
+    """Safely closes context, browser, and Playwright driver in order."""
+    for label, resource, close_fn in [
+        ("context", context, lambda r: r.close()),
+        ("browser", browser, lambda r: r.close()),
+        ("playwright", playwright, lambda r: r.stop()),
+    ]:
+        if resource is not None:
+            try:
+                close_fn(resource)
+                print(f"[*] Closed {label}.")
+            except Exception as e:
+                print(f"[!] Error closing {label}: {e}")
