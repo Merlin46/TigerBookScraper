@@ -103,11 +103,170 @@ def discover_profiles(
 
 def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
     """
-    Helper function to scrape a single profile page. Returns the extracted dictionary.
-    Raises an exception if scraping fails.
+    Visits a single TigerBook profile page and extracts structured fields
+    tailored to TigerBook's React DOM layout into a flat dictionary.
     """
-    page.goto(url, timeout=15000)
-    page.wait_for_selector("[data-testid='user-presentation'], main, div", timeout=5000)
+    page.goto(url, wait_until="domcontentloaded", timeout=20000)
+    page.locator("[data-testid='user-profile-layout-container']").first.wait_for(
+        state="visible", timeout=10000
+    )
+
+    raw_data = page.evaluate(
+            """"() => {
+                const root = document.querySelector('#main-container') || document.body;
+            const extracted = {};
+
+            const addValue = (key, val) => {
+                if (!key || !val) return;
+                const cleanKey = key.replace(/:+$/, '').trim();
+                const cleanVal = val.replace(/\\s+/g, ' ').trim();
+                if (!cleanKey || !cleanVal) return;
+
+                if (cleanKey in extracted) {
+                    const existing = extracted[cleanKey].split(' | ');
+                    if (!existing.includes(cleanVal)) {
+                        extracted[cleanKey] = `${extracted[cleanKey]} | ${cleanVal}`;
+                    }
+                } else {
+                    extracted[cleanKey] = cleanVal;
+                }
+            };
+
+            const formatCardLines = (card) => {
+                const rawLines = card.innerText
+                    .split('\\n')
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+
+                const formattedParts = [];
+                for (let i = 0; i < rawLines.length; i++) {
+                    const line = rawLines[i];
+                    if (line.endsWith(':') && i + 1 < rawLines.length) {
+                        formattedParts.push(`${line} ${rawLines[i + 1]}`);
+                        i++;
+                    } else if (line === 'at' && formattedParts.length > 0 && i + 1 < rawLines.length) {
+                        formattedParts[formattedParts.length - 1] += ` at ${rawLines[i + 1]}`;
+                        i++;
+                    } else {
+                        formattedParts.push(line);
+                    }
+                }
+                return formattedParts.join('; ');
+            };
+
+            const extractCardBlock = (blockSelector, iconSelector, targetField) => {
+                const block = root.querySelector(blockSelector);
+                if (!block) return;
+
+                const summaries = [];
+                const seenCards = new Set();
+
+                block.querySelectorAll(iconSelector).forEach((svg) => {
+                    let card = svg.parentElement;
+                    while (card && card !== block && card.innerText.trim().length === 0) {
+                        card = card.parentElement;
+                    }
+                    if (!card || card === block || seenCards.has(card)) return;
+                    seenCards.add(card);
+
+                    const formatted = formatCardLines(card);
+                    if (formatted) {
+                        summaries.push(formatted);
+                    }
+                });
+
+                if (summaries.length > 0) {
+                    addValue(targetField, summaries.join(' | '));
+                }
+            };
+
+            // 1. Display Name & Avatar
+            const h1 = root.querySelector('h1');
+            if (h1 && h1.innerText.trim()) {
+                addValue('display_name', h1.innerText);
+            }
+
+            const avatar = root.querySelector('img[data-testid="user-profile-avatar"]');
+            if (avatar) {
+                const src = avatar.getAttribute('src') || avatar.currentSrc || '';
+                if (src && !src.startsWith('data:')) {
+                    addValue('avatar_url', src);
+                }
+            }
+
+            // 2. Profile Header Metadata (e.g., Location, Cluster)
+            const header = root.querySelector('[data-testid="profile-header"]');
+            if (header) {
+                header.querySelectorAll('svg').forEach((svg) => {
+                    const iconWrapper = svg.parentElement;
+                    const labelEl = iconWrapper && iconWrapper.nextElementSibling;
+                    const valueEl = labelEl && labelEl.nextElementSibling;
+                    if (labelEl && valueEl) {
+                        const label = labelEl.innerText.trim();
+                        const val = valueEl.innerText.trim();
+                        if (label && val && label.length < 40) {
+                            addValue(label, val);
+                        }
+                    }
+                });
+            }
+
+            // 3. Experience & Education Cards (multiple entries joined by " | ")
+            extractCardBlock('#block-experiences-experience', 'svg[data-icon="briefcase"]', 'experience');
+            extractCardBlock('#block-educations-education', 'svg[data-icon="graduation-cap"]', 'education');
+
+            // 4. All Key-Value Attribute Rows (Princeton Info, Profile Info, Contact phones, etc.)
+            // Skip rows inside Experience/Education cards so multi-entry fields don't collide
+            root.querySelectorAll('[data-testid^="display-attribute-"]').forEach((attrEl) => {
+                if (
+                    attrEl.closest('#block-experiences-experience') ||
+                    attrEl.closest('#block-educations-education')
+                ) {
+                    return;
+                }
+
+                let row = attrEl.parentElement;
+                let labelText = '';
+                for (let depth = 0; depth < 4 && row; depth++) {
+                    const candidates = Array.from(row.querySelectorAll('div')).filter((d) => {
+                        const t = d.innerText.trim();
+                        return d.children.length === 0 && t.endsWith(':') && t.length < 60;
+                    });
+                    if (candidates.length === 1) {
+                        labelText = candidates[0].innerText.trim();
+                        break;
+                    }
+                    row = row.parentElement;
+                }
+
+                if (labelText) {
+                    addValue(labelText, attrEl.innerText);
+                }
+            });
+
+            // 5. Emails & Primary Email
+            const emailRows = Array.from(root.querySelectorAll('[data-testid="display-attribute-email"]'));
+            const emails = [];
+            emailRows.forEach((el) => {
+                const link = el.querySelector('a[href^="mailto:"]');
+                const email = link
+                    ? link.getAttribute('href').replace(/^mailto:/i, '').split('?')[0].trim()
+                    : el.innerText.trim();
+                if (email) {
+                    emails.push(email);
+                    const rowContainer = el.parentElement;
+                    if (rowContainer && rowContainer.querySelector('svg[data-icon="circle-star"]')) {
+                        addValue('primary_email', email);
+                    }
+                }
+            });
+            if (emails.length > 0) {
+                addValue('emails', Array.from(new Set(emails)).join(' | '));
+            }
+
+            return extracted;
+        }"""
+    )
 
     profile_dict: dict[str, object] = {
         "profile_url": url,
