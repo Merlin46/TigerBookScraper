@@ -156,12 +156,27 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
         r"""() => {
                     const root = document.querySelector('#main-container') || document.body;
                     const extracted = {};
-
+                    
+                    const isEmptyOrPlaceholder = (str) => {
+                        if (!str || str == "Information not available") return true;
+                        const normalized = str.replace(/\s+/g, ' ').trim().toLowerCase();
+                        return (
+                            !normalized ||
+                            normalized === '-' ||
+                            normalized === '--' ||
+                            normalized === 'n/a' ||
+                            normalized === 'na' ||
+                            normalized === 'none' ||
+                            normalized === 'null' ||
+                            normalized === 'undefined'
+                        );
+                    };
+                    
                     const addValue = (key, val) => {
-                        if (!key || !val) return;
+                        if (!key || isEmptyOrPlaceholder(val)) return;
                         const cleanKey = key.replace(/:+$/, '').trim();
                         const cleanVal = val.replace(/\s+/g, ' ').trim();
-                        if (!cleanKey || !cleanVal) return;
+                        if (!cleanKey || isEmptyOrPlaceholder(cleanVal)) return;
 
                         if (cleanKey in extracted) {
                             const existing = extracted[cleanKey].split(' | ');
@@ -185,6 +200,12 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
                             
                             // Inserts a space between lines formatted like "SociologyatTufts"
                             line = line.replace(/([a-z])at([A-Z])/g, '$1 at $2');
+                            
+                            // Inserts a space before "at" when missing after a character, e.g., "Physicistat Argonne" -> "Physicist at Argonne"
+                            line = line.replace(/([a-zA-Z0-9])(at\b)/g, '$1 $2');
+
+                            // Inserts a space after "at" when missing before a capital letter, e.g., "atArgonne" -> "at Argonne"
+                            line = line.replace(/\bat([A-Z])/g, 'at $1');
                             
                             if (line.endsWith(':') && i + 1 < rawLines.length) {
                                 formattedParts.push(`${line} ${rawLines[i + 1]}`);
