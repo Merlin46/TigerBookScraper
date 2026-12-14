@@ -6,7 +6,7 @@ import re
 from playwright.sync_api import Page
 from pathlib import Path
 
-from src.checkpoint import load_checkpoint_items, flush_if_due, flush_remaining
+from checkpoint import load_checkpoint_items, flush_if_due, flush_remaining
 
 
 def _normalize_key(label: str) -> str:
@@ -41,7 +41,7 @@ def discover_profiles(
     if limit and len(ordered_urls) >= limit:
         return ordered_urls[:limit]
 
-    page.goto("https://tigerbook.princeton.edu/directory", wait_until="domcontentloaded")
+    page.goto("https://tigernet.princeton.edu/people", wait_until="domcontentloaded")
     page.wait_for_load_state("networkidle")
 
     pending_url_batch: list[dict[str, str]] = []
@@ -59,7 +59,7 @@ def discover_profiles(
         for i in range(count):
             href = link_elements.nth(i).get_attribute("href")
             if href and href.startswith("/users/"):
-                full_url = f"https://tigerbook.princeton.edu{href}"
+                full_url = f"https://tigernet.princeton.edu{href}"
                 if full_url not in seen_urls:
                     seen_urls.add(full_url)
                     ordered_urls.append(full_url)
@@ -110,162 +110,157 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
     page.locator("[data-testid='user-profile-layout-container']").first.wait_for(
         state="visible", timeout=10000
     )
-
+    page.wait_for_load_state("networkidle", timeout=5000)
     raw_data = page.evaluate(
-            """"() => {
-                const root = document.querySelector('#main-container') || document.body;
-            const extracted = {};
+        r"""() => {
+                    const root = document.querySelector('#main-container') || document.body;
+                    const extracted = {};
 
-            const addValue = (key, val) => {
-                if (!key || !val) return;
-                const cleanKey = key.replace(/:+$/, '').trim();
-                const cleanVal = val.replace(/\\s+/g, ' ').trim();
-                if (!cleanKey || !cleanVal) return;
+                    const addValue = (key, val) => {
+                        if (!key || !val) return;
+                        const cleanKey = key.replace(/:+$/, '').trim();
+                        const cleanVal = val.replace(/\s+/g, ' ').trim();
+                        if (!cleanKey || !cleanVal) return;
 
-                if (cleanKey in extracted) {
-                    const existing = extracted[cleanKey].split(' | ');
-                    if (!existing.includes(cleanVal)) {
-                        extracted[cleanKey] = `${extracted[cleanKey]} | ${cleanVal}`;
+                        if (cleanKey in extracted) {
+                            const existing = extracted[cleanKey].split(' | ');
+                            if (!existing.includes(cleanVal)) {
+                                extracted[cleanKey] = `${extracted[cleanKey]} | ${cleanVal}`;
+                            }
+                        } else {
+                            extracted[cleanKey] = cleanVal;
+                        }
+                    };
+
+                    const formatCardLines = (card) => {
+                        const rawLines = card.innerText
+                            .split('\n')
+                            .map((s) => s.trim())
+                            .filter(Boolean);
+
+                        const formattedParts = [];
+                        for (let i = 0; i < rawLines.length; i++) {
+                            const line = rawLines[i];
+                            if (line.endsWith(':') && i + 1 < rawLines.length) {
+                                formattedParts.push(`${line} ${rawLines[i + 1]}`);
+                                i++;
+                            } else if (line === 'at' && formattedParts.length > 0 && i + 1 < rawLines.length) {
+                                formattedParts[formattedParts.length - 1] += ` at ${rawLines[i + 1]}`;
+                                i++;
+                            } else {
+                                formattedParts.push(line);
+                            }
+                        }
+                        return formattedParts.join('; ');
+                    };
+
+                    const extractCardBlock = (blockSelector, iconSelector, targetField) => {
+                        const block = root.querySelector(blockSelector);
+                        if (!block) return;
+
+                        const summaries = [];
+                        const seenCards = new Set();
+
+                        block.querySelectorAll(iconSelector).forEach((svg) => {
+                            let card = svg.parentElement;
+                            while (card && card !== block && card.innerText.trim().length === 0) {
+                                card = card.parentElement;
+                            }
+                            if (!card || card === block || seenCards.has(card)) return;
+                            seenCards.add(card);
+
+                            const formatted = formatCardLines(card);
+                            if (formatted) {
+                                summaries.push(formatted);
+                            }
+                        });
+
+                        if (summaries.length > 0) {
+                            addValue(targetField, summaries.join(' | '));
+                        }
+                    };
+
+                    const h1 = root.querySelector('h1');
+                    if (h1 && h1.innerText.trim()) {
+                        addValue('display_name', h1.innerText);
                     }
-                } else {
-                    extracted[cleanKey] = cleanVal;
-                }
-            };
 
-            const formatCardLines = (card) => {
-                const rawLines = card.innerText
-                    .split('\\n')
-                    .map((s) => s.trim())
-                    .filter(Boolean);
-
-                const formattedParts = [];
-                for (let i = 0; i < rawLines.length; i++) {
-                    const line = rawLines[i];
-                    if (line.endsWith(':') && i + 1 < rawLines.length) {
-                        formattedParts.push(`${line} ${rawLines[i + 1]}`);
-                        i++;
-                    } else if (line === 'at' && formattedParts.length > 0 && i + 1 < rawLines.length) {
-                        formattedParts[formattedParts.length - 1] += ` at ${rawLines[i + 1]}`;
-                        i++;
-                    } else {
-                        formattedParts.push(line);
-                    }
-                }
-                return formattedParts.join('; ');
-            };
-
-            const extractCardBlock = (blockSelector, iconSelector, targetField) => {
-                const block = root.querySelector(blockSelector);
-                if (!block) return;
-
-                const summaries = [];
-                const seenCards = new Set();
-
-                block.querySelectorAll(iconSelector).forEach((svg) => {
-                    let card = svg.parentElement;
-                    while (card && card !== block && card.innerText.trim().length === 0) {
-                        card = card.parentElement;
-                    }
-                    if (!card || card === block || seenCards.has(card)) return;
-                    seenCards.add(card);
-
-                    const formatted = formatCardLines(card);
-                    if (formatted) {
-                        summaries.push(formatted);
-                    }
-                });
-
-                if (summaries.length > 0) {
-                    addValue(targetField, summaries.join(' | '));
-                }
-            };
-
-            // 1. Display Name & Avatar
-            const h1 = root.querySelector('h1');
-            if (h1 && h1.innerText.trim()) {
-                addValue('display_name', h1.innerText);
-            }
-
-            const avatar = root.querySelector('img[data-testid="user-profile-avatar"]');
-            if (avatar) {
-                const src = avatar.getAttribute('src') || avatar.currentSrc || '';
-                if (src && !src.startsWith('data:')) {
-                    addValue('avatar_url', src);
-                }
-            }
-
-            // 2. Profile Header Metadata (e.g., Location, Cluster)
-            const header = root.querySelector('[data-testid="profile-header"]');
-            if (header) {
-                header.querySelectorAll('svg').forEach((svg) => {
-                    const iconWrapper = svg.parentElement;
-                    const labelEl = iconWrapper && iconWrapper.nextElementSibling;
-                    const valueEl = labelEl && labelEl.nextElementSibling;
-                    if (labelEl && valueEl) {
-                        const label = labelEl.innerText.trim();
-                        const val = valueEl.innerText.trim();
-                        if (label && val && label.length < 40) {
-                            addValue(label, val);
+                    const avatar = root.querySelector('img[data-testid="user-profile-avatar"]');
+                    if (avatar) {
+                        const src = avatar.getAttribute('src') || avatar.currentSrc || '';
+                        if (src && !src.startsWith('data:')) {
+                            addValue('avatar_url', src);
                         }
                     }
-                });
-            }
 
-            // 3. Experience & Education Cards (multiple entries joined by " | ")
-            extractCardBlock('#block-experiences-experience', 'svg[data-icon="briefcase"]', 'experience');
-            extractCardBlock('#block-educations-education', 'svg[data-icon="graduation-cap"]', 'education');
+                    const header = root.querySelector('[data-testid="profile-header"]');
+                    if (header) {
+                        header.querySelectorAll('svg').forEach((svg) => {
+                            const iconWrapper = svg.parentElement;
+                            const labelEl = iconWrapper && iconWrapper.nextElementSibling;
+                            const valueEl = labelEl && labelEl.nextElementSibling;
+                            if (labelEl && valueEl) {
+                                const label = labelEl.innerText.trim();
+                                const val = valueEl.innerText.trim();
+                                if (label && val && label.length < 40) {
+                                    addValue(label, val);
+                                }
+                            }
+                        });
+                    }
 
-            // 4. All Key-Value Attribute Rows (Princeton Info, Profile Info, Contact phones, etc.)
-            // Skip rows inside Experience/Education cards so multi-entry fields don't collide
-            root.querySelectorAll('[data-testid^="display-attribute-"]').forEach((attrEl) => {
-                if (
-                    attrEl.closest('#block-experiences-experience') ||
-                    attrEl.closest('#block-educations-education')
-                ) {
-                    return;
-                }
+                    extractCardBlock('#block-experiences-experience', 'svg[data-icon="briefcase"]', 'experience');
+                    extractCardBlock('#block-educations-education', 'svg[data-icon="graduation-cap"]', 'education');
 
-                let row = attrEl.parentElement;
-                let labelText = '';
-                for (let depth = 0; depth < 4 && row; depth++) {
-                    const candidates = Array.from(row.querySelectorAll('div')).filter((d) => {
-                        const t = d.innerText.trim();
-                        return d.children.length === 0 && t.endsWith(':') && t.length < 60;
+                    root.querySelectorAll('[data-testid^="display-attribute-"]').forEach((attrEl) => {
+                        if (
+                            attrEl.matches('[data-testid="display-attribute-email"]') ||
+                            attrEl.closest('#block-experiences-experience') ||
+                            attrEl.closest('#block-educations-education')
+                        ) {
+                            return;
+                        }
+
+                        let row = attrEl.parentElement;
+                        let labelText = '';
+                        for (let depth = 0; depth < 4 && row; depth++) {
+                            const candidates = Array.from(row.querySelectorAll('div')).filter((d) => {
+                                const t = d.innerText.trim();
+                                return d.children.length === 0 && t.endsWith(':') && t.length < 60;
+                            });
+                            if (candidates.length === 1) {
+                                labelText = candidates[0].innerText.trim();
+                                break;
+                            }
+                            row = row.parentElement;
+                        }
+
+                        if (labelText) {
+                            addValue(labelText, attrEl.innerText);
+                        }
                     });
-                    if (candidates.length === 1) {
-                        labelText = candidates[0].innerText.trim();
-                        break;
+
+                    const emailRows = Array.from(root.querySelectorAll('[data-testid="display-attribute-email"]'));
+                    const emails = [];
+                    emailRows.forEach((el) => {
+                        const link = el.querySelector('a[href^="mailto:"]');
+                        const email = link
+                            ? link.getAttribute('href').replace(/^mailto:/i, '').split('?')[0].trim()
+                            : el.innerText.trim();
+                        if (email) {
+                            emails.push(email);
+                            const rowContainer = el.parentElement;
+                            if (rowContainer && rowContainer.querySelector('svg[data-icon="circle-star"]')) {
+                                addValue('primary_email', email);
+                            }
+                        }
+                    });
+                    if (emails.length > 0) {
+                        addValue('emails', Array.from(new Set(emails)).join(' | '));
                     }
-                    row = row.parentElement;
-                }
 
-                if (labelText) {
-                    addValue(labelText, attrEl.innerText);
-                }
-            });
-
-            // 5. Emails & Primary Email
-            const emailRows = Array.from(root.querySelectorAll('[data-testid="display-attribute-email"]'));
-            const emails = [];
-            emailRows.forEach((el) => {
-                const link = el.querySelector('a[href^="mailto:"]');
-                const email = link
-                    ? link.getAttribute('href').replace(/^mailto:/i, '').split('?')[0].trim()
-                    : el.innerText.trim();
-                if (email) {
-                    emails.push(email);
-                    const rowContainer = el.parentElement;
-                    if (rowContainer && rowContainer.querySelector('svg[data-icon="circle-star"]')) {
-                        addValue('primary_email', email);
-                    }
-                }
-            });
-            if (emails.length > 0) {
-                addValue('emails', Array.from(new Set(emails)).join(' | '));
-            }
-
-            return extracted;
-        }"""
+                    return extracted;
+                }"""
     )
 
     profile_dict: dict[str, object] = {

@@ -8,7 +8,7 @@ from playwright.sync_api import Browser, BrowserContext, Page, Playwright, sync_
 SESSION_FILE = Path("data/session_state.json")
 load_dotenv()
 
-def get_authenticated_context(headless: bool = False) -> BrowserContext:
+def get_authenticated_context(headless: bool = False) -> tuple:
     """
     Initializes a Playwright browser context, handles CAS authentication,
     and returns an active session context.
@@ -40,7 +40,7 @@ def get_authenticated_context(headless: bool = False) -> BrowserContext:
         context.storage_state(path=str(SESSION_FILE))
         print("[*] Session state saved successfully.")
 
-    return context
+    return p,browser,context
 
 
 def perform_cas_login(page: Page):

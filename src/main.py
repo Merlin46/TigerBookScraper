@@ -3,9 +3,9 @@ import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
-from src.auth import get_authenticated_context, close_authenticated_session
-from src.checkpoint import prepare_checkpoint
-from src.scraper import run_scraper, discover_profiles, scrape_profiles_data
+from auth import get_authenticated_context, close_authenticated_session
+from checkpoint import prepare_checkpoint
+from scraper import discover_profiles, scrape_profiles_data
 
 load_dotenv()
 
@@ -32,6 +32,8 @@ def main():
         action="store_true",
         help="Run browser in headless mode (no GUI window visible). Omit to watch browser."
     )
+
+    DEFAULT_OUTPUT_PATH = Path(__file__).resolve().parent / "data" / "tigerbook_output.csv"
     parser.add_argument(
         "--limit",
         type=int,
@@ -41,7 +43,7 @@ def main():
     parser.add_argument(
         "--output",
         type=str,
-        default="data/tigerbook_output.csv",
+        default=DEFAULT_OUTPUT_PATH,
         help="Path to save the final CSV output."
     )
 
@@ -59,9 +61,6 @@ def main():
     print(f"    - Headless mode: {args.headless}")
     print(f"    - Profile limit: {args.limit if args.limit else 'None (Scrape all)'}")
     print(f"    - Output path:   {args.output}")
-
-    # 1. Authenticate via Playwright
-    context = get_authenticated_context(headless=args.headless)
 
     playwright = None
     browser = None
