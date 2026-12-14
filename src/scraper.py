@@ -46,20 +46,19 @@ def discover_profiles(
 
     pending_url_batch: list[dict[str, str]] = []
     last_count = len(ordered_urls)
-    scroll_attempts = 0
+    stale_attempts = 0
     max_scroll_attempts = 500
 
-    while scroll_attempts < max_scroll_attempts:
-        page.evaluate("window.scrollTo(0, document.body.scrollHeight);")
-        time.sleep(1.5)
-
+    while stale_attempts < max_scroll_attempts:
         link_elements = page.locator("a[data-testid='react-link-element']")
         count = link_elements.count()
+        page_hrefs = []
 
         for i in range(count):
             href = link_elements.nth(i).get_attribute("href")
             if href and href.startswith("/users/"):
                 full_url = f"https://tigernet.princeton.edu{href}"
+                page_hrefs.append(full_url)
                 if full_url not in seen_urls:
                     seen_urls.add(full_url)
                     ordered_urls.append(full_url)
@@ -82,11 +81,53 @@ def discover_profiles(
             break
 
         if len(ordered_urls) == last_count:
-            scroll_attempts += 1
+            stale_attempts += 1
         else:
-            scroll_attempts = 0
+            stale_attempts = 0
             last_count = len(ordered_urls)
             print(f"[*] Discovered {len(ordered_urls)} unique profiles so far...")
+
+        next_btn = page.locator('[data-testid="pagination-next"]').first
+        if (
+                next_btn.count() == 0
+                or not next_btn.is_visible()
+                or next_btn.is_disabled()
+                or next_btn.get_attribute("aria-disabled") == "true"
+        ):
+            print("[*] Reached final page or next button unavailable.")
+            break
+
+        current_page_text = (
+            page.locator('[data-testid="pagination"] [aria-current="true"]').first.inner_text().strip()
+            if page.locator('[data-testid="pagination"] [aria-current="true"]').count() > 0
+            else ""
+        )
+        prev_first_href = page_hrefs[0] if page_hrefs else ""
+
+        next_btn.scroll_into_view_if_needed()
+        next_btn.click()
+
+        try:
+            page.wait_for_function(
+                """({ prevPage, prevHref }) => {
+                    const activeEl = document.querySelector('[data-testid="pagination"] [aria-current="true"]');
+                    const nextPage = activeEl ? activeEl.innerText.trim() : "";
+                    const links = Array.from(document.querySelectorAll("a[data-testid='react-link-element']"));
+                    const firstUserLink = links.find((el) => {
+                        const h = el.getAttribute("href") || "";
+                        return h.startsWith("/users/");
+                    });
+                    const firstHref = firstUserLink ? firstUserLink.getAttribute("href") : "";
+                    const normalizedPrev = prevHref ? prevHref.replace("https://tigernet.princeton.edu", "") : "";
+                    const pageChanged = Boolean(prevPage && nextPage && nextPage !== prevPage);
+                    const linksChanged = Boolean(firstHref && firstHref !== normalizedPrev);
+                    return pageChanged || linksChanged;
+                }""",
+                arg={"prevPage": current_page_text, "prevHref": prev_first_href},
+                timeout=8000,
+            )
+        except Exception:
+            page.wait_for_timeout(1500)
 
     flush_remaining(
         url_checkpoint,
