@@ -135,16 +135,20 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
                     const formatCardLines = (card) => {
                         const rawLines = card.innerText
                             .split('\n')
-                            .map((s) => s.trim())
+                            .map((s) => s.replace(/\s+/g, ' ').trim())
                             .filter(Boolean);
 
                         const formattedParts = [];
                         for (let i = 0; i < rawLines.length; i++) {
-                            const line = rawLines[i];
+                            let line = rawLines[i];
+                            
+                            // Inserts a space between lines formatted like "SociologyatTufts"
+                            line = line.replace(/([a-z])at([A-Z])/g, '$1 at $2');
+                            
                             if (line.endsWith(':') && i + 1 < rawLines.length) {
                                 formattedParts.push(`${line} ${rawLines[i + 1]}`);
                                 i++;
-                            } else if (line === 'at' && formattedParts.length > 0 && i + 1 < rawLines.length) {
+                            } else if (line.toLowerCase() === 'at' && formattedParts.length > 0 && i + 1 < rawLines.length) {
                                 formattedParts[formattedParts.length - 1] += ` at ${rawLines[i + 1]}`;
                                 i++;
                             } else {

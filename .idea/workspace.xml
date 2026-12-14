@@ -4,10 +4,8 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="1d495295-4921-4c6a-8027-d38cc1e4e4a2" name="Changes" comment="scraper.py added deep single profile-scraping functionality, javascript run directly in playwright">
+    <list default="true" id="1d495295-4921-4c6a-8027-d38cc1e4e4a2" name="Changes" comment="Scraper.py edited single profile scraping code to separate phone number and email fields">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/auth.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/auth.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/main.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/scraper.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/scraper.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -217,7 +215,23 @@
       <option name="project" value="LOCAL" />
       <updated>1796102025023</updated>
     </task>
-    <option name="localTasksCounter" value="10" />
+    <task id="LOCAL-00010" summary="scraper.py edited single profile scraping functionality, ensuring that entire profile loads before scraping begins">
+      <option name="closed" value="true" />
+      <created>1797286238895</created>
+      <option name="number" value="00010" />
+      <option name="presentableId" value="LOCAL-00010" />
+      <option name="project" value="LOCAL" />
+      <updated>1797286238895</updated>
+    </task>
+    <task id="LOCAL-00011" summary="Scraper.py edited single profile scraping code to separate phone number and email fields">
+      <option name="closed" value="true" />
+      <created>1797286691913</created>
+      <option name="number" value="00011" />
+      <option name="presentableId" value="LOCAL-00011" />
+      <option name="project" value="LOCAL" />
+      <updated>1797286691913</updated>
+    </task>
+    <option name="localTasksCounter" value="12" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -229,7 +243,9 @@
     <MESSAGE value="Created requirements.txt, added small flag to readme.md (rest to be written)" />
     <MESSAGE value="added .gitignore, copied from standard github python gitignore and appended to ignore all checkpoint files and scraped outputs (as long as they live in data" />
     <MESSAGE value="scraper.py added deep single profile-scraping functionality, javascript run directly in playwright" />
-    <option name="LAST_COMMIT_MESSAGE" value="scraper.py added deep single profile-scraping functionality, javascript run directly in playwright" />
+    <MESSAGE value="scraper.py edited single profile scraping functionality, ensuring that entire profile loads before scraping begins" />
+    <MESSAGE value="Scraper.py edited single profile scraping code to separate phone number and email fields" />
+    <option name="LAST_COMMIT_MESSAGE" value="Scraper.py edited single profile scraping code to separate phone number and email fields" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
