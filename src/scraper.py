@@ -221,23 +221,45 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
                             return;
                         }
 
-                        let row = attrEl.parentElement;
-                        let labelText = '';
-                        for (let depth = 0; depth < 4 && row; depth++) {
-                            const candidates = Array.from(row.querySelectorAll('div')).filter((d) => {
-                                const t = d.innerText.trim();
-                                return d.children.length === 0 && t.endsWith(':') && t.length < 60;
-                            });
+                    const blockBoundary = attrEl.closest('[data-testid^="block-"]');
+                    const isLeafColonLabel = (el) => {
+                        const t = el.innerText.trim();
+                        return el.tagName === 'DIV' && el.children.length === 0 && t.endsWith(':') && t.length < 60;
+                    };
+
+                    let labelText = '';
+
+                    // 1. Check the attribute's own immediate row first
+                    const immediateRow = attrEl.parentElement;
+                    if (immediateRow) {
+                        const localLabels = Array.from(immediateRow.querySelectorAll('div')).filter(isLeafColonLabel);
+                        if (localLabels.length === 1) {
+                            labelText = localLabels[0].innerText.trim();
+                        }
+                    }
+
+                    // 2. Otherwise walk up only within the same block/row wrapper, stopping before crossing into sibling rows
+                    if (!labelText) {
+                        let ancestor = immediateRow ? immediateRow.parentElement : attrEl.parentElement;
+                        for (let depth = 0; depth < 3 && ancestor; depth++) {
+                            if (blockBoundary && ancestor === blockBoundary) {
+                                break;
+                            }
+                            const candidates = Array.from(ancestor.querySelectorAll('div')).filter(isLeafColonLabel);
                             if (candidates.length === 1) {
                                 labelText = candidates[0].innerText.trim();
                                 break;
                             }
-                            row = row.parentElement;
+                            if (candidates.length > 1) {
+                                break;
+                            }
+                            ancestor = ancestor.parentElement;
                         }
+                    }
 
-                        if (labelText) {
-                            addValue(labelText, attrEl.innerText);
-                        }
+                    if (labelText) {
+                        addValue(labelText, attrEl.innerText);
+                    }
                     });
 
                     const emailRows = Array.from(root.querySelectorAll('[data-testid="display-attribute-email"]'));
