@@ -254,57 +254,107 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
                         });
                     }
 
+                    const extractSectionItems = (block) => {
+                        if (!block) return;
+
+                        const headingEl = block.querySelector('[data-testid="block-name"] h2, h2');
+                        const sectionKey = headingEl ? headingEl.innerText.trim() : '';
+                        if (!sectionKey) return;
+
+                        const items = [];
+                        const seen = new Set();
+
+                        block.querySelectorAll('[data-testid^="display-attribute-"]').forEach((attrEl) => {
+                            if (seen.has(attrEl)) return;
+                            seen.add(attrEl);
+
+                            const row = attrEl.parentElement;
+                            let label = '';
+                            if (row) {
+                                const labelDiv = Array.from(row.querySelectorAll('div')).find((d) => {
+                                    const t = d.innerText.trim();
+                                    return d.tagName === 'DIV' && d.children.length === 0 && t.endsWith(':') && t.length < 60;
+                                });
+                                if (labelDiv) {
+                                    label = labelDiv.innerText.trim();
+                                }
+                            }
+
+                            const val = attrEl.innerText.replace(/\s+/g, ' ').trim();
+                            if (!val) return;
+
+                            items.push(label ? `${label} ${val}` : val);
+                        });
+
+                        if (items.length > 0) {
+                            addValue(sectionKey, items.join(' | '));
+                        }
+                    };
+                    
                     extractCardBlock('#block-experiences-experience', 'svg[data-icon="briefcase"]', 'experience');
                     extractCardBlock('#block-educations-education', 'svg[data-icon="graduation-cap"]', 'education');
 
+                    const handledBlocks = new Set([
+                        root.querySelector('#block-experiences-experience'),
+                        root.querySelector('#block-educations-education'),
+                    ].filter(Boolean));
+
+                    root.querySelectorAll('[data-testid^="block-"]').forEach((block) => {
+                        const title = block.querySelector('[data-testid="block-name"] h2, h2')?.innerText?.trim().toLowerCase() || '';
+                        if (title.includes('alumni') && title.includes('activit')) {
+                            extractSectionItems(block);
+                            handledBlocks.add(block);
+                        }
+                    });
+
                     root.querySelectorAll('[data-testid^="display-attribute-"]').forEach((attrEl) => {
+                        const parentBlock = attrEl.closest('[data-testid^="block-"]');
                         if (
                             attrEl.matches('[data-testid="display-attribute-email"]') ||
-                            attrEl.closest('#block-experiences-experience') ||
-                            attrEl.closest('#block-educations-education')
+                            (parentBlock && handledBlocks.has(parentBlock))
                         ) {
                             return;
                         }
 
-                    const blockBoundary = attrEl.closest('[data-testid^="block-"]');
-                    const isLeafColonLabel = (el) => {
-                        const t = el.innerText.trim();
-                        return el.tagName === 'DIV' && el.children.length === 0 && t.endsWith(':') && t.length < 60;
-                    };
+                        const blockBoundary = attrEl.closest('[data-testid^="block-"]');
+                        const isLeafColonLabel = (el) => {
+                            const t = el.innerText.trim();
+                            return el.tagName === 'DIV' && el.children.length === 0 && t.endsWith(':') && t.length < 60;
+                        };
 
-                    let labelText = '';
+                        let labelText = '';
 
-                    // 1. Check the attribute's own immediate row first
-                    const immediateRow = attrEl.parentElement;
-                    if (immediateRow) {
-                        const localLabels = Array.from(immediateRow.querySelectorAll('div')).filter(isLeafColonLabel);
-                        if (localLabels.length === 1) {
-                            labelText = localLabels[0].innerText.trim();
+                        // 1. Check the attribute's own immediate row first
+                        const immediateRow = attrEl.parentElement;
+                        if (immediateRow) {
+                            const localLabels = Array.from(immediateRow.querySelectorAll('div')).filter(isLeafColonLabel);
+                            if (localLabels.length === 1) {
+                                labelText = localLabels[0].innerText.trim();
+                            }
                         }
-                    }
 
-                    // 2. Otherwise walk up only within the same block/row wrapper, stopping before crossing into sibling rows
-                    if (!labelText) {
-                        let ancestor = immediateRow ? immediateRow.parentElement : attrEl.parentElement;
-                        for (let depth = 0; depth < 3 && ancestor; depth++) {
-                            if (blockBoundary && ancestor === blockBoundary) {
-                                break;
+                        // 2. Otherwise walk up only within the same block/row wrapper, stopping before crossing into sibling rows
+                        if (!labelText) {
+                            let ancestor = immediateRow ? immediateRow.parentElement : attrEl.parentElement;
+                            for (let depth = 0; depth < 3 && ancestor; depth++) {
+                                if (blockBoundary && ancestor === blockBoundary) {
+                                    break;
+                                }
+                                const candidates = Array.from(ancestor.querySelectorAll('div')).filter(isLeafColonLabel);
+                                if (candidates.length === 1) {
+                                    labelText = candidates[0].innerText.trim();
+                                    break;
+                                }
+                                if (candidates.length > 1) {
+                                    break;
+                                }
+                                ancestor = ancestor.parentElement;
                             }
-                            const candidates = Array.from(ancestor.querySelectorAll('div')).filter(isLeafColonLabel);
-                            if (candidates.length === 1) {
-                                labelText = candidates[0].innerText.trim();
-                                break;
-                            }
-                            if (candidates.length > 1) {
-                                break;
-                            }
-                            ancestor = ancestor.parentElement;
                         }
-                    }
 
-                    if (labelText) {
-                        addValue(labelText, attrEl.innerText);
-                    }
+                        if (labelText) {
+                            addValue(labelText, attrEl.innerText);
+                        }
                     });
 
                     const emailRows = Array.from(root.querySelectorAll('[data-testid="display-attribute-email"]'));

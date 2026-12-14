@@ -4,7 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="1d495295-4921-4c6a-8027-d38cc1e4e4a2" name="Changes" comment="Scraper.py edited single profile scraping code to separate phone number and email fields">
+    <list default="true" id="1d495295-4921-4c6a-8027-d38cc1e4e4a2" name="Changes" comment="Scraper.py fixed pagination so that program can scroll between pages">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/scraper.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/scraper.py" afterDir="false" />
     </list>
@@ -231,7 +231,23 @@
       <option name="project" value="LOCAL" />
       <updated>1797286691913</updated>
     </task>
-    <option name="localTasksCounter" value="12" />
+    <task id="LOCAL-00012" summary="Scraper.py edited scraping code to leave whitespaces between job titles and locations (e.g. &quot;Sociology at Tufts&quot; instead of &quot;SociologyatTufts&quot;)">
+      <option name="closed" value="true" />
+      <created>1797287478199</created>
+      <option name="number" value="00012" />
+      <option name="presentableId" value="LOCAL-00012" />
+      <option name="project" value="LOCAL" />
+      <updated>1797287478199</updated>
+    </task>
+    <task id="LOCAL-00013" summary="Scraper.py fixed pagination so that program can scroll between pages">
+      <option name="closed" value="true" />
+      <created>1797289655611</created>
+      <option name="number" value="00013" />
+      <option name="presentableId" value="LOCAL-00013" />
+      <option name="project" value="LOCAL" />
+      <updated>1797289655611</updated>
+    </task>
+    <option name="localTasksCounter" value="14" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -245,7 +261,9 @@
     <MESSAGE value="scraper.py added deep single profile-scraping functionality, javascript run directly in playwright" />
     <MESSAGE value="scraper.py edited single profile scraping functionality, ensuring that entire profile loads before scraping begins" />
     <MESSAGE value="Scraper.py edited single profile scraping code to separate phone number and email fields" />
-    <option name="LAST_COMMIT_MESSAGE" value="Scraper.py edited single profile scraping code to separate phone number and email fields" />
+    <MESSAGE value="Scraper.py edited scraping code to leave whitespaces between job titles and locations (e.g. &quot;Sociology at Tufts&quot; instead of &quot;SociologyatTufts&quot;)" />
+    <MESSAGE value="Scraper.py fixed pagination so that program can scroll between pages" />
+    <option name="LAST_COMMIT_MESSAGE" value="Scraper.py fixed pagination so that program can scroll between pages" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
