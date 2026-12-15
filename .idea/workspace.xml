@@ -4,8 +4,9 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="1d495295-4921-4c6a-8027-d38cc1e4e4a2" name="Changes" comment="Scraper.py fixed pagination so that program can scroll between pages">
+    <list default="true" id="1d495295-4921-4c6a-8027-d38cc1e4e4a2" name="Changes" comment="Fixed errors in missing spaces between job titles, when only one space was missing (&quot;Jobat Tufts&quot; and &quot;Job atTufts&quot;)">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/main.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/scraper.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/scraper.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -247,7 +248,23 @@
       <option name="project" value="LOCAL" />
       <updated>1797289655611</updated>
     </task>
-    <option name="localTasksCounter" value="14" />
+    <task id="LOCAL-00014" summary="Scraper.py edited single profile scraping code to programmatically concatenate fields with multiple sections (e.g education/work)">
+      <option name="closed" value="true" />
+      <created>1797290672296</created>
+      <option name="number" value="00014" />
+      <option name="presentableId" value="LOCAL-00014" />
+      <option name="project" value="LOCAL" />
+      <updated>1797290672296</updated>
+    </task>
+    <task id="LOCAL-00015" summary="Fixed errors in missing spaces between job titles, when only one space was missing (&quot;Jobat Tufts&quot; and &quot;Job atTufts&quot;)">
+      <option name="closed" value="true" />
+      <created>1797291358211</created>
+      <option name="number" value="00015" />
+      <option name="presentableId" value="LOCAL-00015" />
+      <option name="project" value="LOCAL" />
+      <updated>1797291358211</updated>
+    </task>
+    <option name="localTasksCounter" value="16" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -263,7 +280,9 @@
     <MESSAGE value="Scraper.py edited single profile scraping code to separate phone number and email fields" />
     <MESSAGE value="Scraper.py edited scraping code to leave whitespaces between job titles and locations (e.g. &quot;Sociology at Tufts&quot; instead of &quot;SociologyatTufts&quot;)" />
     <MESSAGE value="Scraper.py fixed pagination so that program can scroll between pages" />
-    <option name="LAST_COMMIT_MESSAGE" value="Scraper.py fixed pagination so that program can scroll between pages" />
+    <MESSAGE value="Scraper.py edited single profile scraping code to programmatically concatenate fields with multiple sections (e.g education/work)" />
+    <MESSAGE value="Fixed errors in missing spaces between job titles, when only one space was missing (&quot;Jobat Tufts&quot; and &quot;Job atTufts&quot;)" />
+    <option name="LAST_COMMIT_MESSAGE" value="Fixed errors in missing spaces between job titles, when only one space was missing (&quot;Jobat Tufts&quot; and &quot;Job atTufts&quot;)" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

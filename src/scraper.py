@@ -46,10 +46,10 @@ def discover_profiles(
 
     pending_url_batch: list[dict[str, str]] = []
     last_count = len(ordered_urls)
-    stale_attempts = 0
-    max_scroll_attempts = 500
+    consecutive_stale_pages = 0
+    max_consecutive_stale_pages = 5
 
-    while stale_attempts < max_scroll_attempts:
+    while consecutive_stale_pages < max_consecutive_stale_pages:
         link_elements = page.locator("a[data-testid='react-link-element']")
         count = link_elements.count()
         page_hrefs = []
@@ -81,9 +81,13 @@ def discover_profiles(
             break
 
         if len(ordered_urls) == last_count:
-            stale_attempts += 1
+            consecutive_stale_pages += 1
+            print(
+                f"[!] No new profile URLs on page ({consecutive_stale_pages}/{max_consecutive_stale_pages} stale)."
+            )
+
         else:
-            stale_attempts = 0
+            consecutive_stale_pages = 0
             last_count = len(ordered_urls)
             print(f"[*] Discovered {len(ordered_urls)} unique profiles so far...")
 
@@ -158,10 +162,11 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
                     const extracted = {};
                     
                     const isEmptyOrPlaceholder = (str) => {
-                        if (!str || str == "Information not available") return true;
+                        if (!str) return true;
                         const normalized = str.replace(/\s+/g, ' ').trim().toLowerCase();
                         return (
                             !normalized ||
+                            normalized === 'information not available' ||
                             normalized === '-' ||
                             normalized === '--' ||
                             normalized === 'n/a' ||
@@ -294,15 +299,14 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
                             if (row) {
                                 const labelDiv = Array.from(row.querySelectorAll('div')).find((d) => {
                                     const t = d.innerText.trim();
-                                    return d.tagName === 'DIV' && d.children.length === 0 && t.endsWith(':') && t.length < 60;
-                                });
+return d.tagName === 'DIV' && d.children.length === 0 && /:\s*$/.test(t) && t.length < 60;                                });
                                 if (labelDiv) {
-                                    label = labelDiv.innerText.trim();
+                                    label = labelDiv.innerText.trim().replace(/\s*:\s*$/, ':');
                                 }
                             }
 
                             const val = attrEl.innerText.replace(/\s+/g, ' ').trim();
-                            if (!val) return;
+                            if (isEmptyOrPlaceholder(val)) return;
 
                             items.push(label ? `${label} ${val}` : val);
                         });

@@ -77,7 +77,7 @@ def main():
             sys.exit(1)
         page = context.new_page()
 
-        profile_urls = discover_profiles(page, limit=args.limit)
+        profile_urls = discover_profiles(page, output_path=args.output, limit=args.limit)
 
         if profile_urls:
             scrape_profiles_data(page, profile_urls, output_path=args.output)
