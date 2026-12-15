@@ -426,6 +426,9 @@ return d.tagName === 'DIV' && d.children.length === 0 && /:\s*$/.test(t) && t.le
     time.sleep(random.uniform(1.0, 2.5))
     return profile_dict
 
+def _natural_sort_key(col_name: str) -> list[int | str]:
+    parts = re.split(r"(\d+)", col_name)
+    return [int(part) if part.isdigit() else part.lower() for part in parts]
 
 def scrape_profiles_data(
     page: Page,
@@ -535,7 +538,13 @@ def scrape_profiles_data(
     for row in all_profiles_data:
         all_keys.update(row.keys())
 
-    fieldnames = sorted(all_keys)
+    pinned_cols = ("display_name", "profile_url")
+    priority_cols = [c for c in pinned_cols if c in all_keys]
+    remaining_cols = sorted(
+        (c for c in all_keys if c not in pinned_cols),
+        key=_natural_sort_key,
+    )
+    fieldnames = priority_cols + remaining_cols
     print(f"\n[*] Writing {len(all_profiles_data)} profiles to {output_path}...")
 
     with open(output_file, mode="w", encoding="utf-8", newline="") as f:
