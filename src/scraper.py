@@ -563,38 +563,50 @@ def scrape_profiles_data(
     pending_batch: list[dict] = []
     failed_attempts: list[tuple[str, int, str]] = []
     newly_saved_count = 0
+    consecutive_failures = 0
 
-    for idx, url in enumerate(profile_urls, 1):
-        if url in already_scraped_urls:
-            continue
+    try:
+        for idx, url in enumerate(profile_urls, 1):
+            if url in already_scraped_urls:
+                continue
 
-        try:
-            profile_dict = _scrape_single_profile(page, url, idx)
-            pending_batch.append(profile_dict)
-            already_scraped_urls.add(url)
-            newly_saved_count += 1
+            try:
+                profile_dict = _scrape_single_profile(page, url, idx)
+                pending_batch.append(profile_dict)
+                already_scraped_urls.add(url)
+                newly_saved_count += 1
+                consecutive_failures = 0
 
-            flush_if_due(
-                checkpoint_path,
-                pending_batch,
-                interval=checkpoint_interval,
-                on_flush=lambda n: print(
-                    f"[+] Phase 2 checkpoint saved (+{n} profiles; {newly_saved_count} new this run)."
-                ),
-            )
+                flush_if_due(
+                    checkpoint_path,
+                    pending_batch,
+                    interval=checkpoint_interval,
+                    on_flush=lambda n: print(
+                        f"[+] Phase 2 checkpoint saved (+{n} profiles; {newly_saved_count} new this run)."
+                    ),
+                )
 
-        except Exception as e:
-            print(f"[!] Error scraping profile {url}: {e}")
-            failed_attempts.append((url, idx, str(e)))
-            continue
-
-    flush_remaining(
-        checkpoint_path,
-        pending_batch,
-        on_flush=lambda n: print(
-            f"[+] Phase 2 final checkpoint flushed (+{n} profiles; {newly_saved_count} new this run)."
-        ),
-    )
+            except SessionExpiredError:
+                raise
+            except Exception as e:
+                print(f"[!] Error scraping profile {url}: {e}")
+                failed_attempts.append((url, idx, str(e)))
+                consecutive_failures += 1
+                if consecutive_failures >= MAX_CONSECUTIVE_FAILURES:
+                    raise RuntimeError(
+                        f"{MAX_CONSECUTIVE_FAILURES} consecutive failures; stopping. "
+                        "Progress is saved. Re-run with --resume."
+                    ) from e
+                time.sleep(min(60, 5 * 2 ** (consecutive_failures - 1)))
+    finally:
+        # Runs on normal exit, errors and Ctrl+C, so no batch is ever lost.
+        flush_remaining(
+            checkpoint_path,
+            pending_batch,
+            on_flush=lambda n: print(
+                f"[+] Phase 2 final checkpoint flushed (+{n} profiles; {newly_saved_count} new this run)."
+            ),
+        )
 
     still_failed: list[dict] = []
     if failed_attempts:
