@@ -553,6 +553,8 @@ def scrape_profiles_data(
     """
     print("[*] Starting Phase 2: Extracting deep profile details...")
 
+    _dismiss_cookie_banner(page, wait_ms=4000)
+
     output_file = Path(output_path)
     output_file.parent.mkdir(parents=True, exist_ok=True)
     checkpoint_path = output_file.parent / "checkpoint_profiles.jsonl"
