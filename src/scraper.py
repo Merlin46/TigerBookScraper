@@ -626,40 +626,44 @@ def scrape_profiles_data(
         )
         retry_batch: list[dict] = []
 
-        for url, idx, original_error in failed_attempts:
-            if url in already_scraped_urls:
-                continue
-            print(f"[*] Retrying profile: {url}...")
-            try:
-                time.sleep(2.0)
-                profile_dict = _scrape_single_profile(page, url, idx)
-                retry_batch.append(profile_dict)
-                already_scraped_urls.add(url)
-                print(f"[+] Retry successful for: {url}")
+        try:
+            for url, idx, original_error in failed_attempts:
+                if url in already_scraped_urls:
+                    continue
+                print(f"[*] Retrying profile: {url}...")
+                try:
+                    time.sleep(2.0)
+                    profile_dict = _scrape_single_profile(page, url, idx)
+                    retry_batch.append(profile_dict)
+                    already_scraped_urls.add(url)
+                    print(f"[+] Retry successful for: {url}")
 
-                flush_if_due(
-                    checkpoint_path,
-                    retry_batch,
-                    interval=checkpoint_interval,
-                    on_flush=lambda n: print(f"[+] Retry checkpoint saved (+{n} profiles)."),
-                )
+                    flush_if_due(
+                        checkpoint_path,
+                        retry_batch,
+                        interval=checkpoint_interval,
+                        on_flush=lambda n: print(f"[+] Retry checkpoint saved (+{n} profiles)."),
+                    )
 
-            except Exception as retry_error:
-                print(f"[!] Retry failed for {url}: {retry_error}")
-                still_failed.append(
-                    {
-                        "profile_url": url,
-                        "scraped_index": idx,
-                        "initial_error": original_error,
-                        "retry_error": str(retry_error),
-                    }
-                )
-
-        flush_remaining(
-            checkpoint_path,
-            retry_batch,
-            on_flush=lambda n: print(f"[+] Retry final checkpoint flushed (+{n} profiles)."),
-        )
+                except SessionExpiredError:
+                    raise
+                except Exception as retry_error:
+                    print(f"[!] Retry failed for {url}: {retry_error}")
+                    still_failed.append(
+                        {
+                            "profile_url": url,
+                            "scraped_index": idx,
+                            "initial_error": original_error,
+                            "retry_error": str(retry_error),
+                        }
+                    )
+        finally:
+            # Always persist successful retries, even on Ctrl+C or a session expiry.
+            flush_remaining(
+                checkpoint_path,
+                retry_batch,
+                on_flush=lambda n: print(f"[+] Retry final checkpoint flushed (+{n} profiles)."),
+            )
     else:
         print("[+] First pass completed with 0 errors!")
 
