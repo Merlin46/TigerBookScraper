@@ -8,6 +8,7 @@ __pycache__/
 
 # Miscellaneous Text Files (Used for record keeping, brainstorming)
 *.txt
+!requirements.txt
 
 # Distribution / packaging
 .Python
@@ -229,4 +230,7 @@ __marimo__/
 # Scraper data, session cookies, checkpoints, and outputs
 data/
 *.jsonl
-Inaccessible_Profiles.csv
+*.csv
+*.xlsx
+*.zip
+session_state.json

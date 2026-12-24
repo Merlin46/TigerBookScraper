@@ -3,28 +3,139 @@ import random
 import time
 import json
 import re
-from playwright.sync_api import Page
+from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError
 from pathlib import Path
 
 from checkpoint import load_checkpoint_items, flush_if_due, flush_remaining
 
+MAX_CONSECUTIVE_FAILURES = 5
+
+class SessionExpiredError(Exception):
+    """Raised when TigerNet redirects back to CAS mid-run."""
 
 def _normalize_key(label: str) -> str:
     cleaned = re.sub(r"[^a-zA-Z0-9]+", "_", label.strip().lower()).strip("_")
     return cleaned
 
+STATE_FILENAME = "discovery_state.json"
+
+def _load_discovery_state(path: Path) -> dict:
+    default = {"last_page": 1, "complete": False}
+    if not path.exists():
+        return default
+    try:
+        return {**default, **json.loads(path.read_text(encoding="utf-8"))}
+    except (json.JSONDecodeError, OSError):
+        return default
+
+
+def _save_discovery_state(path: Path, last_page: int, complete: bool = False) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(
+        json.dumps({"last_page": last_page, "complete": complete}), encoding="utf-8"
+    )
+    tmp.replace(path)  # atomic: a crash never leaves a half-written state file
+
+
+def _current_page_text(page: Page) -> str:
+    loc = page.locator('[data-testid="pagination"] [aria-current="true"]')
+    return loc.first.inner_text().strip() if loc.count() > 0 else ""
+
+
+def _current_page_number(page: Page) -> int | None:
+    match = re.search(r"\d+", _current_page_text(page))
+    return int(match.group()) if match else None
+
+
+def _first_user_href(page: Page) -> str:
+    return page.evaluate(
+        """() => {
+            const el = Array.from(document.querySelectorAll("a[data-testid='react-link-element']"))
+                .find((a) => (a.getAttribute('href') || '').startsWith('/users/'));
+            return el ? el.getAttribute('href') : '';
+        }"""
+    )
+
+def _dismiss_cookie_banner(page: Page, wait_ms: int = 0) -> None:
+    """Closes the cookie consent dialog if present. Prefers 'Reject all'."""
+    reject = page.get_by_role("button", name=re.compile(r"reject all", re.I))
+    accept = page.get_by_role("button", name=re.compile(r"accept all", re.I))
+    either = reject.or_(accept)
+
+    if wait_ms:
+        try:
+            either.first.wait_for(state="visible", timeout=wait_ms)
+        except PlaywrightTimeoutError:
+            return
+    elif either.count() == 0:
+        return
+
+    try:
+        button = reject if reject.count() > 0 else accept
+        button.first.click(timeout=3000)
+        button.first.wait_for(state="hidden", timeout=5000)
+        print("[*] Dismissed cookie banner.")
+    except PlaywrightTimeoutError:
+        print("[!] Cookie banner buttons found but click failed; removing the dialog.")
+        page.evaluate(
+            """() => document.querySelector('[aria-labelledby="cookie-banner-title"]')?.remove()"""
+        )
+
+def _advance_page(page: Page) -> bool:
+    """Clicks 'Next' and waits for the list to change. False if there is no next page."""
+    next_btn = page.locator('[data-testid="pagination-next"]').first
+    if (
+        next_btn.count() == 0
+        or not next_btn.is_visible()
+        or next_btn.is_disabled()
+        or next_btn.get_attribute("aria-disabled") == "true"
+    ):
+        return False
+
+    _dismiss_cookie_banner(page)
+
+    prev_page = _current_page_text(page)
+    prev_href = _first_user_href(page)
+
+    next_btn.scroll_into_view_if_needed()
+    next_btn.click()
+
+    try:
+        page.wait_for_function(
+            """({ prevPage, prevHref }) => {
+                const activeEl = document.querySelector('[data-testid="pagination"] [aria-current="true"]');
+                const nextPage = activeEl ? activeEl.innerText.trim() : "";
+                const first = Array.from(document.querySelectorAll("a[data-testid='react-link-element']"))
+                    .find((el) => (el.getAttribute('href') || '').startsWith('/users/'));
+                const firstHref = first ? first.getAttribute('href') : "";
+                const pageChanged = Boolean(prevPage && nextPage && nextPage !== prevPage);
+                const linksChanged = Boolean(firstHref && firstHref !== prevHref);
+                return pageChanged || linksChanged;
+            }""",
+            arg={"prevPage": prev_page, "prevHref": prev_href},
+            timeout=8000,
+        )
+    except PlaywrightTimeoutError:
+        page.wait_for_timeout(1500)
+
+    time.sleep(random.uniform(0.8, 2.0))
+    return True
+
+
 def discover_profiles(
     page: Page,
     limit: int | None = None,
     output_path: str = "data/tigerbook_output.csv",
-    checkpoint_interval: int = 200,
 ) -> list[str]:
-
     """
-    Phase 1: Scroll/paginate through directory list to collect all unique profile URLs.
+    Phase 1: Paginate through the directory to collect all unique profile URLs.
+    Persists URLs after every page plus the current page number, so --resume
+    can pick up where it stopped instead of re-crawling from page 1.
     """
     print("[*] Starting Phase 1: Discovering profile links...")
-    url_checkpoint = Path(output_path).parent / "discovered_urls.jsonl"
+    out_dir = Path(output_path).parent
+    url_checkpoint = out_dir / "discovered_urls.jsonl"
+    state_path = out_dir / STATE_FILENAME
 
     existing_records, seen_urls = load_checkpoint_items(
         url_checkpoint,
@@ -33,113 +144,93 @@ def discover_profiles(
     ordered_urls: list[str] = [
         str(rec["url"]) for rec in existing_records if isinstance(rec, dict) and rec.get("url")
     ]
-    if ordered_urls:
-        print(
-            f"[*] Loaded {len(ordered_urls)} previously discovered URLs from checkpoint."
-        )
+    state = _load_discovery_state(state_path)
 
+    if ordered_urls:
+        print(f"[*] Loaded {len(ordered_urls)} previously discovered URLs from checkpoint.")
     if limit and len(ordered_urls) >= limit:
         return ordered_urls[:limit]
+    if state["complete"]:
+        print("[*] Discovery already completed in a previous run; skipping crawl.")
+        return ordered_urls
 
     page.goto("https://tigernet.princeton.edu/people", wait_until="domcontentloaded")
     page.wait_for_load_state("networkidle")
+    if "fed.princeton.edu" in page.url:
+        raise SessionExpiredError(
+            "Redirected to CAS. Delete data/session_state.json and re-run."
+        )
+    _dismiss_cookie_banner(page, wait_ms=4000)
+
+    # Fast-forward to one page before where we stopped (overlap is deduped).
+    target_page = max(1, int(state["last_page"]) - 1)
+    page_no = 1
+    if target_page > 1:
+        print(f"[*] Resuming discovery near page {target_page}...")
+        while (_current_page_number(page) or page_no) < target_page:
+            if not _advance_page(page):
+                print("[!] Could not fast-forward any further; continuing from here.")
+                break
+            page_no += 1
+        page_no = _current_page_number(page) or page_no
 
     pending_url_batch: list[dict[str, str]] = []
-    last_count = len(ordered_urls)
+    previous_page_hrefs: list[str] = []
     consecutive_stale_pages = 0
     max_consecutive_stale_pages = 5
+    finished = False
 
-    while consecutive_stale_pages < max_consecutive_stale_pages:
-        link_elements = page.locator("a[data-testid='react-link-element']")
-        count = link_elements.count()
-        page_hrefs = []
+    while True:
+        hrefs = page.eval_on_selector_all(
+            "a[data-testid='react-link-element']",
+            "els => els.map(e => e.getAttribute('href'))",
+        )
+        page_hrefs = [
+            f"https://tigernet.princeton.edu{h}"
+            for h in hrefs
+            if h and h.startswith("/users/")
+        ]
 
-        for i in range(count):
-            href = link_elements.nth(i).get_attribute("href")
-            if href and href.startswith("/users/"):
-                full_url = f"https://tigernet.princeton.edu{href}"
-                page_hrefs.append(full_url)
-                if full_url not in seen_urls:
-                    seen_urls.add(full_url)
-                    ordered_urls.append(full_url)
-                    pending_url_batch.append({"url": full_url})
+        added = 0
+        for full_url in page_hrefs:
+            if full_url not in seen_urls:
+                seen_urls.add(full_url)
+                ordered_urls.append(full_url)
+                pending_url_batch.append({"url": full_url})
+                added += 1
+                if limit and len(ordered_urls) >= limit:
+                    break
 
-                    flush_if_due(
-                        url_checkpoint,
-                        pending_url_batch,
-                        interval=checkpoint_interval,
-                        on_flush=lambda n: print(
-                            f"[+] Phase 1 checkpoint saved (+{n} URLs; total unique: {len(ordered_urls)})."
-                        ),
-                    )
-
-                    if limit and len(ordered_urls) >= limit:
-                        break
+        # Persist this page's URLs BEFORE recording the page number, so the
+        # state file never claims progress that isn't on disk.
+        flush_remaining(url_checkpoint, pending_url_batch)
+        _save_discovery_state(state_path, page_no, complete=False)
+        print(f"[*] Page {page_no}: +{added} new (total unique: {len(ordered_urls)}).")
 
         if limit and len(ordered_urls) >= limit:
             print(f"[+] Reached user-defined limit of {limit} profiles.")
             break
 
-        if len(ordered_urls) == last_count:
+        # Stale = pagination didn't advance (empty or identical page). Pages full
+        # of already-seen URLs are normal on resume and don't count.
+        if (not page_hrefs) or page_hrefs == previous_page_hrefs:
             consecutive_stale_pages += 1
-            print(
-                f"[!] No new profile URLs on page ({consecutive_stale_pages}/{max_consecutive_stale_pages} stale)."
-            )
-
+            print(f"[!] Page did not advance ({consecutive_stale_pages}/{max_consecutive_stale_pages} stale).")
+            if consecutive_stale_pages >= max_consecutive_stale_pages:
+                print("[!] Pagination appears stuck; stopping discovery.")
+                break
         else:
             consecutive_stale_pages = 0
-            last_count = len(ordered_urls)
-            print(f"[*] Discovered {len(ordered_urls)} unique profiles so far...")
+        previous_page_hrefs = page_hrefs
 
-        next_btn = page.locator('[data-testid="pagination-next"]').first
-        if (
-                next_btn.count() == 0
-                or not next_btn.is_visible()
-                or next_btn.is_disabled()
-                or next_btn.get_attribute("aria-disabled") == "true"
-        ):
-            print("[*] Reached final page or next button unavailable.")
+        if not _advance_page(page):
+            print("[*] Reached final page.")
+            finished = True
             break
+        page_no += 1
 
-        current_page_text = (
-            page.locator('[data-testid="pagination"] [aria-current="true"]').first.inner_text().strip()
-            if page.locator('[data-testid="pagination"] [aria-current="true"]').count() > 0
-            else ""
-        )
-        prev_first_href = page_hrefs[0] if page_hrefs else ""
-
-        next_btn.scroll_into_view_if_needed()
-        next_btn.click()
-
-        try:
-            page.wait_for_function(
-                """({ prevPage, prevHref }) => {
-                    const activeEl = document.querySelector('[data-testid="pagination"] [aria-current="true"]');
-                    const nextPage = activeEl ? activeEl.innerText.trim() : "";
-                    const links = Array.from(document.querySelectorAll("a[data-testid='react-link-element']"));
-                    const firstUserLink = links.find((el) => {
-                        const h = el.getAttribute("href") || "";
-                        return h.startsWith("/users/");
-                    });
-                    const firstHref = firstUserLink ? firstUserLink.getAttribute("href") : "";
-                    const normalizedPrev = prevHref ? prevHref.replace("https://tigernet.princeton.edu", "") : "";
-                    const pageChanged = Boolean(prevPage && nextPage && nextPage !== prevPage);
-                    const linksChanged = Boolean(firstHref && firstHref !== normalizedPrev);
-                    return pageChanged || linksChanged;
-                }""",
-                arg={"prevPage": current_page_text, "prevHref": prev_first_href},
-                timeout=8000,
-            )
-        except Exception:
-            page.wait_for_timeout(1500)
-
-    flush_remaining(
-        url_checkpoint,
-        pending_url_batch,
-        on_flush=lambda n: print(
-            f"[+] Phase 1 final checkpoint flushed (+{n} URLs; total unique: {len(ordered_urls)})."
-        ),
-    )
+    # Only mark complete if we genuinely hit the last page (not limit or stuck).
+    _save_discovery_state(state_path, page_no, complete=finished)
 
     urls_list = ordered_urls[:limit] if limit else ordered_urls
     print(f"[+] Phase 1 complete. Total profiles queued for scraping: {len(urls_list)}")

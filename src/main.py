@@ -22,6 +22,11 @@ def prepare_all_checkpoints(output_path: str, resume: bool) -> None:
         resume=resume,
         label="Phase 2 profile checkpoint",
     )
+    prepare_checkpoint(
+        checkpoint_path=out_dir / "discovery_state.json",
+        resume=resume,
+        label="Phase 1 page-position state",
+    )
 
 def main():
     parser = argparse.ArgumentParser(description="TigerBook Directory Scraper")
