@@ -9,6 +9,7 @@ from pathlib import Path
 from checkpoint import load_checkpoint_items, flush_if_due, flush_remaining
 
 MAX_CONSECUTIVE_FAILURES = 5
+_cookie_banner_checked = False
 
 class SessionExpiredError(Exception):
     """Raised when TigerNet redirects back to CAS mid-run."""
@@ -239,6 +240,7 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
     Visits a single TigerBook profile page and extracts structured fields
     tailored to TigerBook's React DOM layout into a flat dictionary.
     """
+    global _cookie_banner_checked
     response = page.goto("https://tigernet.princeton.edu/people", wait_until="domcontentloaded", timeout=20000)
     if response is not None and response.status in (429, 503):
         raise RuntimeError(f"HTTP {response.status}: rate limited or unavailable")
@@ -246,6 +248,8 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
         raise SessionExpiredError(
             "Redirected to CAS. Delete data/session_state.json and re-run with --resume."
         )
+    _dismiss_cookie_banner(page, wait_ms=0 if _cookie_banner_checked else 3000)
+    _cookie_banner_checked = True
     page.locator("[data-testid='user-profile-layout-container']").first.wait_for(
         state="visible", timeout=10000
     )
@@ -552,8 +556,6 @@ def scrape_profiles_data(
     and write the unified UTF-8 CSV.
     """
     print("[*] Starting Phase 2: Extracting deep profile details...")
-
-    _dismiss_cookie_banner(page, wait_ms=4000)
 
     output_file = Path(output_path)
     output_file.parent.mkdir(parents=True, exist_ok=True)
