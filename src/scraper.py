@@ -537,6 +537,12 @@ def _natural_sort_key(col_name: str) -> list[int | str]:
     parts = re.split(r"(\d+)", col_name)
     return [int(part) if part.isdigit() else part.lower() for part in parts]
 
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+def _csv_safe(value: str) -> str:
+    """Prevent spreadsheet apps from treating text as a formula."""
+    return "'" + value if value.startswith(_FORMULA_PREFIXES) else value
+
 def scrape_profiles_data(
     page: Page,
     profile_urls: list[str],
@@ -652,7 +658,9 @@ def scrape_profiles_data(
     else:
         print("[+] First pass completed with 0 errors!")
 
-    all_profiles_data, _ = load_checkpoint_items(checkpoint_path)
+    all_profiles_data = list(
+        {row.get("profile_url"): row for row in all_profiles_data}.values()
+    )
     all_keys: set[str] = {"profile_url", "scraped_index"}
     for row in all_profiles_data:
         all_keys.update(row.keys())
@@ -671,7 +679,8 @@ def scrape_profiles_data(
         writer.writeheader()
         for row in all_profiles_data:
             cleaned_row = {
-                k: "" if row.get(k) is None else str(row.get(k)) for k in fieldnames
+                k: _csv_safe("" if row.get(k) is None else str(row.get(k)))
+                for k in fieldnames
             }
             writer.writerow(cleaned_row)
 
