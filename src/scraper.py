@@ -255,8 +255,12 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
                     const isEmptyOrPlaceholder = (str) => {
                         if (!str) return true;
                         const normalized = str.replace(/\s+/g, ' ').trim().toLowerCase();
+                        const isCallToAction =
+                            /^add an? (education|experience)\b/.test(normalized) ||
+                            normalized.includes('tell us');
                         return (
                             !normalized ||
+                            isCallToAction ||
                             normalized === 'information not available' ||
                             normalized === '-' ||
                             normalized === '--' ||
@@ -350,7 +354,7 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
                     const avatar = root.querySelector('img[data-testid="user-profile-avatar"]');
                     if (avatar) {
                         const src = avatar.getAttribute('src') || avatar.currentSrc || '';
-                        if (src && !src.startsWith('data:')) {
+                        if (src && !src.startsWith('data:') && !src.includes('/images/missing/')) {
                             addValue('avatar_url', src);
                         }
                     }
@@ -507,6 +511,9 @@ return d.tagName === 'DIV' && d.children.length === 0 && /:\s*$/.test(t) && t.le
             continue
 
         cleaned_val = "" if val is None else re.sub(r"\s+", " ", str(val)).strip()
+
+        if cleaned_val and _normalize_key(cleaned_val) == norm_key:
+            continue
 
         if norm_key in profile_dict and profile_dict[norm_key] != cleaned_val:
             if cleaned_val and cleaned_val not in str(profile_dict[norm_key]):
