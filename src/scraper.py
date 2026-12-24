@@ -312,14 +312,9 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
                         for (let i = 0; i < rawLines.length; i++) {
                             let line = rawLines[i];
                             
-                            // Inserts a space between lines formatted like "SociologyatTufts"
-                            line = line.replace(/([a-z])at([A-Z])/g, '$1 at $2');
-                            
-                            // Inserts a space before "at" when missing after a character, e.g., "Physicistat Argonne" -> "Physicist at Argonne"
-                            line = line.replace(/([a-zA-Z0-9])(at\b)/g, '$1 $2');
-
-                            // Inserts a space after "at" when missing before a capital letter, e.g., "atArgonne" -> "at Argonne"
-                            line = line.replace(/\bat([A-Z])/g, 'at $1');
+                            line = line
+                                .replace(/([a-zA-Z0-9.)\]])at(?=[A-Z0-9])/g, '$1 at ')
+                                .replace(/([.)\]])at\b/g, '$1 at');
                             
                             if (line.endsWith(':') && i + 1 < rawLines.length) {
                                 formattedParts.push(`${line} ${rawLines[i + 1]}`);
