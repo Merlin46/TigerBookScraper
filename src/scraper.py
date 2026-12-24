@@ -154,20 +154,8 @@ def discover_profiles(
         print("[*] Discovery already completed in a previous run; skipping crawl.")
         return ordered_urls
 
-    response = page.goto("https://tigernet.princeton.edu/people", wait_until="domcontentloaded", timeout=20000)
-    if response is not None and response.status in (429, 503):
-        raise RuntimeError(f"HTTP {response.status}: rate limited or unavailable")
-    if "fed.princeton.edu" in page.url:
-        raise SessionExpiredError(
-            "Redirected to CAS. Delete data/session_state.json and re-run with --resume."
-        )
-    page.locator("[data-testid='user-profile-layout-container']").first.wait_for(
-        state="visible", timeout=10000
-    )
-    try:
-        page.wait_for_load_state("networkidle", timeout=5000)
-    except PlaywrightTimeoutError:
-        pass  # profile already rendered; background requests shouldn't fail it
+    page.goto("https://tigernet.princeton.edu/people", wait_until="domcontentloaded")
+    page.wait_for_load_state("networkidle")
 
     _dismiss_cookie_banner(page, wait_ms=4000)
 
@@ -251,11 +239,20 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
     Visits a single TigerBook profile page and extracts structured fields
     tailored to TigerBook's React DOM layout into a flat dictionary.
     """
-    page.goto(url, wait_until="domcontentloaded", timeout=20000)
+    response = page.goto("https://tigernet.princeton.edu/people", wait_until="domcontentloaded", timeout=20000)
+    if response is not None and response.status in (429, 503):
+        raise RuntimeError(f"HTTP {response.status}: rate limited or unavailable")
+    if "fed.princeton.edu" in page.url:
+        raise SessionExpiredError(
+            "Redirected to CAS. Delete data/session_state.json and re-run with --resume."
+        )
     page.locator("[data-testid='user-profile-layout-container']").first.wait_for(
         state="visible", timeout=10000
     )
-    page.wait_for_load_state("networkidle", timeout=5000)
+    try:
+        page.wait_for_load_state("networkidle", timeout=5000)
+    except PlaywrightTimeoutError:
+        pass  # profile already rendered; background requests shouldn't fail it
     raw_data = page.evaluate(
         r"""() => {
                     const root = document.querySelector('#main-container') || document.body;
