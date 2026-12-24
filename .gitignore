@@ -234,3 +234,6 @@ data/
 *.xlsx
 *.zip
 session_state.json
+
+# Ignores jetbrains workspace file
+.idea/workspace.xml
