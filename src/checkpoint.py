@@ -25,12 +25,20 @@ def prepare_checkpoint(checkpoint_path: Path, resume: bool, label: str = "checkp
     else:
         print(f"[*] Fresh run (default): no existing {label} at {checkpoint_path}")
 
+def _ensure_trailing_newline(path: Path) -> None:
+    """If a previous run died mid-write, terminate the partial line first."""
+    if path.exists() and path.stat().st_size > 0:
+        with open(path, mode="rb+") as f:
+            f.seek(-1, 2)
+            if f.read(1) != b"\n":
+                f.write(b"\n")
 
 def append_checkpoint_batch(checkpoint_path: Path, batch: list[T]) -> None:
     """Appends a batch of items (one JSON object per line) to `checkpoint_path` and clears `batch`."""
     if not batch:
         return
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+    _ensure_trailing_newline(checkpoint_path)
     with open(checkpoint_path, mode="a", encoding="utf-8") as f:
         for item in batch:
             f.write(json.dumps(item, ensure_ascii=False) + "\n")
