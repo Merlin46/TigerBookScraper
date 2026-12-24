@@ -53,11 +53,15 @@ def load_checkpoint_items(
         return items, seen_keys
 
     with open(checkpoint_path, mode="r", encoding="utf-8") as f:
-        for line in f:
+        for line_no, line in enumerate(f, 1):
             line = line.strip()
             if not line:
                 continue
-            record: T = json.loads(line)
+            try:
+                record: T = json.loads(line)
+            except json.JSONDecodeError:
+                print(f"[!] Skipping malformed line {line_no} in {checkpoint_path}")
+                continue
             items.append(record)
 
             if key_fn is not None:
