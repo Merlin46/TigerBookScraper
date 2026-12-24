@@ -157,6 +157,10 @@ def discover_profiles(
 
     page.goto("https://tigernet.princeton.edu/people", wait_until="domcontentloaded")
     page.wait_for_load_state("networkidle")
+    if "fed.princeton.edu" in page.url:
+        raise SessionExpiredError(
+            "Redirected to CAS. Delete data/session_state.json and re-run with --resume."
+        )
 
     _dismiss_cookie_banner(page, wait_ms=4000)
 
@@ -241,7 +245,7 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
     tailored to TigerBook's React DOM layout into a flat dictionary.
     """
     global _cookie_banner_checked
-    response = page.goto("https://tigernet.princeton.edu/people", wait_until="domcontentloaded", timeout=20000)
+    response = page.goto(url, wait_until="domcontentloaded", timeout=20000)
     if response is not None and response.status in (429, 503):
         raise RuntimeError(f"HTTP {response.status}: rate limited or unavailable")
     if "fed.princeton.edu" in page.url:
@@ -267,7 +271,7 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
                         const normalized = str.replace(/\s+/g, ' ').trim().toLowerCase();
                         const isCallToAction =
                             /^add an? (education|experience)\b/.test(normalized) ||
-                            normalized.includes('tell us');
+                            normalized.includes('tell us where you');
                         return (
                             !normalized ||
                             isCallToAction ||
@@ -659,6 +663,7 @@ def scrape_profiles_data(
     else:
         print("[+] First pass completed with 0 errors!")
 
+    all_profiles_data, _ = load_checkpoint_items(checkpoint_path)
     all_profiles_data = list(
         {row.get("profile_url"): row for row in all_profiles_data}.values()
     )
