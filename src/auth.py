@@ -1,5 +1,4 @@
 import os
-import json
 from pathlib import Path
 from dotenv import load_dotenv
 from playwright.sync_api import Browser, BrowserContext, Page, Playwright, sync_playwright
@@ -34,6 +33,12 @@ def get_authenticated_context(headless: bool = False) -> tuple:
     if "fed.princeton.edu" in page.url:
         print("[*] CAS login required. Entering credentials...")
         perform_cas_login(page)
+
+        if "fed.princeton.edu" in page.url:
+            raise RuntimeError(
+                "CAS login did not complete (bad credentials or Duo not approved). "
+                "Session not saved."
+            )
 
         # Save session state after successful login/2FA
         SESSION_FILE.parent.mkdir(parents=True, exist_ok=True)
