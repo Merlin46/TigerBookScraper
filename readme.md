@@ -16,7 +16,7 @@ Automated scraper for Princeton's alumni and student directory ('tigernet.prince
 ## Installation
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/Merlin46/TigerBookScraper
 cd TigerBookScraper
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
@@ -129,6 +129,7 @@ src/
     auth.py         Handles CAS login, Duo, session save/reuse, and clean shutdown
     scraper.py      Phase 1 discovery with pagination, Phase 2 profile extraction, retry pass for failed profiles, CSV export. Also handles loading checkpoints
     checkpoint.py   Checkpoint read/write helpers used by both phases + auth.py
+    data/           Output folder for all program files. Includes checkpoints, list of discovered URLs, state of discovery (for resuming Phase 1), list of inaccessible profiles, login session state (to reuse across runs), and is default output directory for final CSV. Gitignored by default.
 .env.example        Template for Princeton CAS login credentials
 requirements.txt    Dependencies (playwright, python-dotenv)
 
