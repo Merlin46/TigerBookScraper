@@ -50,13 +50,11 @@ def _current_page_number(page: Page) -> int | None:
     return int(match.group()) if match else None
 
 
-def _first_user_href(page: Page) -> str:
-    return page.evaluate(
-        """() => {
-            const el = Array.from(document.querySelectorAll("a[data-testid='react-link-element']"))
-                .find((a) => (a.getAttribute('href') || '').startsWith('/users/'));
-            return el ? el.getAttribute('href') : '';
-        }"""
+def _page_user_hrefs(page: Page) -> list[str]:
+    """Every profile link currently on the page."""
+    return page.eval_on_selector_all(
+        "a[data-testid='react-link-element'][href^='/users/']",
+        "els => els.map(e => e.getAttribute('href'))",
     )
 
 def _dismiss_cookie_banner(page: Page, wait_ms: int = 0) -> None:
@@ -102,24 +100,24 @@ def _advance_page(page: Page) -> bool:
     _dismiss_cookie_banner(page)
 
     prev_page = _current_page_text(page)
-    prev_href = _first_user_href(page)
+    prev_hrefs = _page_user_hrefs(page)
 
     next_btn.scroll_into_view_if_needed()
     next_btn.click()
 
     try:
         page.wait_for_function(
-            """({ prevPage, prevHref }) => {
+            """({ prevPage, prevHrefs }) => {
                 const activeEl = document.querySelector('[data-testid="pagination"] [aria-current="true"]');
                 const nowPage = activeEl ? activeEl.innerText.trim() : "";
-                const first = Array.from(document.querySelectorAll("a[data-testid='react-link-element']"))
-                    .find((el) => (el.getAttribute('href') || '').startsWith('/users/'));
-                const firstHref = first ? first.getAttribute('href') : "";
+                const seen = new Set(prevHrefs);
+                const hasNewLink = Array.from(
+                    document.querySelectorAll("a[data-testid='react-link-element'][href^='/users/']")
+                ).some((el) => !seen.has(el.getAttribute('href')));
                 const pageChanged = !prevPage || nowPage !== prevPage;
-                const linksChanged = Boolean(firstHref && firstHref !== prevHref);
-                return pageChanged && linksChanged;
+                return pageChanged && hasNewLink;
             }""",
-            arg={"prevPage": prev_page, "prevHref": prev_href},
+            arg={"prevPage": prev_page, "prevHrefs": prev_hrefs},
             timeout=30000,
         )
     except PlaywrightTimeoutError:
@@ -172,7 +170,9 @@ def _discover_once(
     _dismiss_cookie_banner(page, wait_ms=4000)
 
     page.wait_for_selector(
-        "a[data-testid='react-link-element'][href^='/users/']", timeout=30000
+        "a[data-testid='react-link-element'][href^='/users/']",
+        state="attached",
+        timeout=30000,
     )
 
     # Fast-forward to one page before where we stopped (overlap is deduped).
