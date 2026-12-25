@@ -4,11 +4,13 @@ import time
 import json
 import re
 from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import Error as PlaywrightError
 from pathlib import Path
 
 from checkpoint import load_checkpoint_items, flush_if_due, flush_remaining
 
 MAX_CONSECUTIVE_FAILURES = 5
+DISCOVERY_RETRY_DELAYS = (10, 30, 60, 120, 300)  # seconds
 _cookie_banner_checked = False
 
 class SessionExpiredError(Exception):
@@ -128,7 +130,7 @@ def _advance_page(page: Page) -> bool:
     return True
 
 
-def discover_profiles(
+def _discover_once(
     page: Page,
     limit: int | None = None,
     output_path: str = "data/tigerbook_output.csv",
@@ -232,6 +234,41 @@ def discover_profiles(
     print(f"[+] Phase 1 complete. Total profiles queued for scraping: {len(urls_list)}")
     return urls_list
 
+def discover_profiles(
+    page: Page,
+    limit: int | None = None,
+    output_path: str = "data/tigerbook_output.csv",
+) -> list[str]:
+    """
+    Runs Phase 1, retrying after page or network errors. Each retry resumes from
+    the saved checkpoint. Gives up after repeated failures with no new URLs.
+    """
+    url_checkpoint = Path(output_path).parent / "discovered_urls.jsonl"
+    failures = 0
+    saved = len(load_checkpoint_items(url_checkpoint)[0])
+
+    while True:
+        try:
+            return _discover_once(page, limit=limit, output_path=output_path)
+        except (RuntimeError, PlaywrightError) as e:
+            now_saved = len(load_checkpoint_items(url_checkpoint)[0])
+            if now_saved > saved:
+                failures = 0  # progress was made, so start the count over
+                saved = now_saved
+
+            if failures >= len(DISCOVERY_RETRY_DELAYS):
+                print("[!] Discovery keeps failing. Progress is saved; re-run with --resume.")
+                raise
+
+            delay = DISCOVERY_RETRY_DELAYS[failures]
+            failures += 1
+            print(f"[!] Discovery error: {e}")
+            print(f"[*] Retry {failures}/{len(DISCOVERY_RETRY_DELAYS)} in {delay}s...")
+            time.sleep(delay)
+            try:
+                page.goto("about:blank")  # clear a half-loaded or error page
+            except PlaywrightError:
+                pass
 
 def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
     """
