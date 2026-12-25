@@ -47,12 +47,12 @@ Single command:
 python src/main.py
 ```
 
-| Flag | Description |
-|---|---|
-| `--headless` | Run the browser with no visible window. Use after the first login. |
-| `--limit N` | Stop after N profiles. Useful for testing. |
-| `--output PATH` | Where to write the CSV. |
-| `--resume` | Keep existing checkpoints and continue. Without it, a run starts fresh and deletes old checkpoints. |
+| Flag | Description                                                                                             |
+|---|---------------------------------------------------------------------------------------------------------|
+| `--headless` | Run the browser with no visible window. Use after the first login.                                      |
+| `--limit N` | Stop after N profiles. Useful for testing.                                                              |
+| `--output PATH` | Where to write the CSV.                                                                                 |
+| `--resume` | Keep existing checkpoints and continue. Without it, a run starts fresh and moves old checkpoints aside. |
 
 Typical full run:
 

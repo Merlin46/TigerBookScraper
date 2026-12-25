@@ -237,3 +237,6 @@ session_state.json
 
 # Ignores jetbrains workspace file
 .idea/
+
+# Ignores backed-up state files
+*.bak.json
