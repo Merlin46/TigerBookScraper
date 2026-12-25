@@ -1,5 +1,7 @@
 import os
 from pathlib import Path
+from urllib.parse import urlparse
+
 from dotenv import load_dotenv
 from playwright.sync_api import Browser, BrowserContext, Page, Playwright, sync_playwright
 
@@ -34,7 +36,7 @@ def get_authenticated_context(headless: bool = False) -> tuple:
         print("[*] CAS login required. Entering credentials...")
         perform_cas_login(page)
 
-        if "fed.princeton.edu" in page.url:
+        if urlparse(page.url).hostname != "tigernet.princeton.edu":
             raise RuntimeError(
                 "CAS login did not complete (bad credentials or Duo not approved). "
                 "Session not saved."
@@ -88,7 +90,7 @@ def perform_cas_login(page: Page):
 
     # Allow the final redirect to settle
     try:
-        page.wait_for_url("**/tigernet.princeton.edu/people**", timeout=30000)
+        page.wait_for_url("**/tigernet.princeton.edu/people**", timeout=60000)
     except Exception:
         pass
 
