@@ -131,14 +131,19 @@ keep their formatting.
 
 ## Architecture
 
-src/
-    main.py         CLI Entry point: Parses flags, prepares checkpoint files, runs phase 1 & 2 of profile scraping
-    auth.py         Handles CAS login, Duo, session save/reuse, and clean shutdown
-    scraper.py      Phase 1 discovery with pagination, Phase 2 profile extraction, retry pass for failed profiles, CSV export. Also handles loading checkpoints
-    checkpoint.py   Checkpoint read/write helpers used by both phases + auth.py
-    data/           Output folder for all program files. Includes checkpoints, list of discovered URLs, state of discovery (for resuming Phase 1), list of inaccessible profiles, login session state (to reuse across runs), and is default output directory for final CSV. Gitignored by default.
-.env.example        Template for Princeton CAS login credentials
-requirements.txt    Dependencies (playwright, python-dotenv)
+```text
+.
+├── src/
+│   ├── main.py          CLI entry point: parses flags, prepares checkpoints, runs both phases
+│   ├── auth.py          CAS login, Duo, session save/reuse and clean shutdown
+│   ├── scraper.py       Discovery, profile extraction, retries and CSV export
+│   ├── checkpoint.py    Checkpoint helpers used by main.py and scraper.py
+│   └── data/            Output folder: CSVs and checkpoints (gitignored)
+├── .env.example         Template for Princeton CAS credentials
+└── requirements.txt     Dependencies (playwright, python-dotenv)
+```
+
+The login session is saved to `data/session_state.json`, relative to the folder you run the command from.
 
 ## Data Handling
 
