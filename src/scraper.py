@@ -83,14 +83,18 @@ def _dismiss_cookie_banner(page: Page, wait_ms: int = 0) -> None:
         )
 
 def _advance_page(page: Page) -> bool:
-    """Clicks 'Next' and waits for the list to change. False if there is no next page."""
+    """
+    Clicks 'Next' and waits for the new list. Returns False only when the button
+    is present and disabled (the real last page). Anything unexpected raises.
+    """
     next_btn = page.locator('[data-testid="pagination-next"]').first
-    if (
-        next_btn.count() == 0
-        or not next_btn.is_visible()
-        or next_btn.is_disabled()
-        or next_btn.get_attribute("aria-disabled") == "true"
-    ):
+    try:
+        next_btn.wait_for(state="visible", timeout=15000)
+    except PlaywrightTimeoutError:
+        raise RuntimeError(
+            "Next button not found; discovery is NOT complete. Re-run with --resume."
+        )
+    if next_btn.is_disabled() or next_btn.get_attribute("aria-disabled") == "true":
         return False
 
     _dismiss_cookie_banner(page)
@@ -105,19 +109,20 @@ def _advance_page(page: Page) -> bool:
         page.wait_for_function(
             """({ prevPage, prevHref }) => {
                 const activeEl = document.querySelector('[data-testid="pagination"] [aria-current="true"]');
-                const nextPage = activeEl ? activeEl.innerText.trim() : "";
+                const nowPage = activeEl ? activeEl.innerText.trim() : "";
                 const first = Array.from(document.querySelectorAll("a[data-testid='react-link-element']"))
                     .find((el) => (el.getAttribute('href') || '').startsWith('/users/'));
                 const firstHref = first ? first.getAttribute('href') : "";
-                const pageChanged = Boolean(prevPage && nextPage && nextPage !== prevPage);
+                const pageChanged = !prevPage || nowPage !== prevPage;
                 const linksChanged = Boolean(firstHref && firstHref !== prevHref);
-                return pageChanged || linksChanged;
+                return pageChanged && linksChanged;
             }""",
             arg={"prevPage": prev_page, "prevHref": prev_href},
-            timeout=8000,
+            timeout=30000,
         )
     except PlaywrightTimeoutError:
-        page.wait_for_timeout(1500)
+        # Don't click again: a late response would make us jump two pages.
+        raise RuntimeError("Next page never loaded. Re-run with --resume.")
 
     time.sleep(random.uniform(0.8, 2.0))
     return True
@@ -164,6 +169,10 @@ def discover_profiles(
 
     _dismiss_cookie_banner(page, wait_ms=4000)
 
+    page.wait_for_selector(
+        "a[data-testid='react-link-element'][href^='/users/']", timeout=30000
+    )
+
     # Fast-forward to one page before where we stopped (overlap is deduped).
     target_page = max(1, int(state["last_page"]) - 1)
     page_no = 1
@@ -177,9 +186,6 @@ def discover_profiles(
         page_no = _current_page_number(page) or page_no
 
     pending_url_batch: list[dict[str, str]] = []
-    previous_page_hrefs: list[str] = []
-    consecutive_stale_pages = 0
-    max_consecutive_stale_pages = 5
     finished = False
 
     while True:
@@ -213,18 +219,6 @@ def discover_profiles(
             print(f"[+] Reached user-defined limit of {limit} profiles.")
             break
 
-        # Stale = pagination didn't advance (empty or identical page). Pages full
-        # of already-seen URLs are normal on resume and don't count.
-        if (not page_hrefs) or page_hrefs == previous_page_hrefs:
-            consecutive_stale_pages += 1
-            print(f"[!] Page did not advance ({consecutive_stale_pages}/{max_consecutive_stale_pages} stale).")
-            if consecutive_stale_pages >= max_consecutive_stale_pages:
-                print("[!] Pagination appears stuck; stopping discovery.")
-                break
-        else:
-            consecutive_stale_pages = 0
-        previous_page_hrefs = page_hrefs
-
         if not _advance_page(page):
             print("[*] Reached final page.")
             finished = True
@@ -257,6 +251,7 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
     page.locator("[data-testid='user-profile-layout-container']").first.wait_for(
         state="visible", timeout=10000
     )
+    page.locator("h1").first.wait_for(state="visible", timeout=10000)
     try:
         page.wait_for_load_state("networkidle", timeout=5000)
     except PlaywrightTimeoutError:
