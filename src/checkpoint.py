@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 from typing import Callable, Iterable, TypeVar
+from datetime import datetime
 
 T = TypeVar("T")
 
@@ -20,8 +21,12 @@ def prepare_checkpoint(checkpoint_path: Path, resume: bool, label: str = "checkp
         return
 
     if checkpoint_path.exists():
-        checkpoint_path.unlink()
-        print(f"[*] Fresh run (default): deleted existing {label} at {checkpoint_path}")
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        backup = checkpoint_path.with_name(
+            f"{checkpoint_path.stem}.{stamp}.bak{checkpoint_path.suffix}"
+        )
+        checkpoint_path.replace(backup)
+        print(f"[*] Fresh run (default): moved existing {label} to {backup}")
     else:
         print(f"[*] Fresh run (default): no existing {label} at {checkpoint_path}")
 
