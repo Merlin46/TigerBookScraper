@@ -12,6 +12,7 @@ from checkpoint import load_checkpoint_items, flush_if_due, flush_remaining
 MAX_CONSECUTIVE_FAILURES = 5
 DISCOVERY_RETRY_DELAYS = (10, 30, 60, 120, 300)  # seconds
 _cookie_banner_checked = False
+PRIVATE_TEXT = re.compile(r"This profile is private", re.I)
 
 class SessionExpiredError(Exception):
     """Raised when TigerNet redirects back to CAS mid-run."""
@@ -289,13 +290,20 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
         state="visible", timeout=10000
     )
     page.locator("h1").first.wait_for(state="visible", timeout=10000)
-    page.locator("[data-testid^='display-attribute-']").first.wait_for(
-        state="attached", timeout=10000
-    )
     try:
-        page.wait_for_load_state("networkidle", timeout=5000)
+        page.locator("[data-testid^='display-attribute-']").first.wait_for(
+            state="attached", timeout=10000
+        )
     except PlaywrightTimeoutError:
-        pass  # profile already rendered; background requests shouldn't fail it
+        if page.get_by_text(PRIVATE_TEXT).count() == 0:
+            raise  # not marked private, so probably a loading failure
+        time.sleep(random.uniform(1.0, 2.5))
+        return {
+            "profile_url": url,
+            "scraped_index": idx,
+            "display_name": page.locator("h1").first.inner_text().strip(),
+            "profile_status": "private",
+        }
     raw_data = page.evaluate(
         r"""() => {
                     const root = document.querySelector('#main-container') || document.body;

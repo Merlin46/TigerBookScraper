@@ -100,6 +100,7 @@ CSV details:
   apps don't treat them as formulas
 - Fields with multiple entries (for example job history) are joined into one cell:
   `|` separates entries and `;` separates parts of one entry
+- Private profiles are listed with their name, URL and marked "private" in the `profile_status` field. The scraper doesn't attempt to retrieve restricted fields.
 
 **Importing into Google Sheets:** use File → Import → Upload, and **uncheck
 "Convert text to numbers, dates, and formulas"** so phone numbers and years
