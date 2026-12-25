@@ -509,6 +509,9 @@ return d.tagName === 'DIV' && d.children.length === 0 && /:\s*$/.test(t) && t.le
                 }"""
     )
 
+    if not raw_data.get("display_name"):
+        raise RuntimeError("No name on page; profile probably had not finished loading")
+
     profile_dict: dict[str, object] = {
         "profile_url": url,
         "scraped_index": idx,
