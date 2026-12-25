@@ -303,6 +303,12 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
                     };
 
                     const formatCardLines = (card) => {
+                        // Space out a standalone "at" using the DOM, never by guessing inside words
+                        const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+                        while (walker.nextNode()) {
+                            const node = walker.currentNode;
+                            if (node.nodeValue.trim() === 'at') node.nodeValue = ' at ';
+                        }
                         const rawLines = card.innerText
                             .split('\n')
                             .map((s) => s.replace(/\s+/g, ' ').trim())
@@ -310,12 +316,8 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
 
                         const formattedParts = [];
                         for (let i = 0; i < rawLines.length; i++) {
-                            let line = rawLines[i];
-                            
-                            line = line
-                                .replace(/([a-zA-Z0-9.)\]])at(?=[A-Z0-9])/g, '$1 at ')
-                                .replace(/([.)\]])at\b/g, '$1 at');
-                            
+                            const line = rawLines[i];
+
                             if (line.endsWith(':') && i + 1 < rawLines.length) {
                                 formattedParts.push(`${line} ${rawLines[i + 1]}`);
                                 i++;
