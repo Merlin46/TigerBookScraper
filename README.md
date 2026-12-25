@@ -8,7 +8,7 @@ Automated scraper for Princeton's alumni and student directory ('tigernet.prince
 
 ## How it works
 
-1. **Authenticate:** Playwright opens Chromium and programmatically signs in through Princeton CAS with credentials from '.env'. Duo 2-factor Authentication cannot be bypassed programmatically, so it must be handled manually through a push notification. The authenticated session is saved to disk and reused, so Duo is only needed when the session expires (generally only on first Auth)
+1. **Authenticate:** Playwright opens Chromium and programmatically signs in through Princeton CAS with credentials from '.env'. Duo 2-factor Authentication cannot be bypassed programmatically, so it must be handled manually through a push notification. The authenticated session is saved to disk and reused, so Duo is only needed when the session expires (generally only on first Auth). Because of Duo, first time running the scraper should not use the '--headless' flag.
 2. **Phase 1, Discovery:** Scraper scrolls through every page, collecting each unique profile ID, which can be translated into a profile URL. URLs and the current page number are saved after every page, so an interrupted run can resume near where it stopped.
 3. **Phase 2, Extract:** Using the collected profile ID, the scraper navigates to every profile and dynamically extracts displayed fields. Fields are discovered from the page, rather than hardcoded, so profiles with extra or missing fields are handled in the CSV output
 4. **Export:** Writes all profiles to a CSV, with the union of all fields as columns. Profiles that still fail after a retry are logged in "Inaccessible_Profiles.csv"
@@ -47,15 +47,21 @@ Single command:
 python src/main.py
 ```
 
-| Flag | Description                                                                                             |
-|---|---------------------------------------------------------------------------------------------------------|
-| `--headless` | Run the browser with no visible window. Use after the first login.                                      |
-| `--limit N` | Stop after N profiles. Useful for testing.                                                              |
-| `--output PATH` | Where to write the CSV.                                                                                 |
-| `--resume` | Keep existing checkpoints and continue. Without it, a run starts fresh and moves old checkpoints aside. |
+| Flag | Description                                                                                                                                                      |
+|---|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `--headless` | Run the browser with no visible window. Use after the first login.                                                                                               |
+| `--limit N` | Stop after N profiles. Useful for testing.                                                                                                                       |
+| `--output PATH` | Where to write the CSV.                                                                                                                                          |
+| `--resume` | Keep existing checkpoints and continue. Without it, a run starts fresh and moves old checkpoints aside. To resume from old checkpoints, remove their timestamps. |
 
 Typical full run:
 
+First Run
+```bash
+python src/main.py 
+```
+
+Future Runs
 ```bash
 python src/main.py --headless
 ```
