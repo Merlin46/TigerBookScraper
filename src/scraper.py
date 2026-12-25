@@ -481,9 +481,22 @@ return d.tagName === 'DIV' && d.children.length === 0 && /:\s*$/.test(t) && t.le
                             }
                         }
 
-                        if (labelText) {
-                            addValue(labelText, attrEl.innerText);
-                        }
+                        const heading = parentBlock
+                            ?.querySelector('[data-testid="block-name"] h2, h2')
+                            ?.innerText.trim() || '';
+                        const name = labelText ||
+                            attrEl.getAttribute('data-testid').replace('display-attribute-', '');
+                        addValue(`${heading} ${name}`.trim(), attrEl.innerText);
+                    });
+
+                    // Sections made of free text, with no display-attribute elements
+                    root.querySelectorAll('[data-testid^="block-"]:not([data-testid="block-name"])').forEach((block) => {
+                        if ([...handledBlocks].some((h) => h.contains(block))) return;
+                        if (block.querySelector('[data-testid^="display-attribute-"]')) return;
+                        const headingEl = block.querySelector('[data-testid="block-name"] h2, h2');
+                        if (!headingEl) return;
+                        const heading = headingEl.innerText.trim();
+                        addValue(heading, block.innerText.replace(headingEl.innerText, ''));
                     });
 
                     const emailRows = Array.from(root.querySelectorAll('[data-testid="display-attribute-email"]'));
