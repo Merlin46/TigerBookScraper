@@ -60,7 +60,7 @@ def load_checkpoint_items(
     if not checkpoint_path.exists():
         return items, seen_keys
 
-    with open(checkpoint_path, mode="r", encoding="utf-8") as f:
+    with open(checkpoint_path, mode="r", encoding="utf-8", errors="replace") as f:
         for line_no, line in enumerate(f, 1):
             line = line.strip()
             if not line:
