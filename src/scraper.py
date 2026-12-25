@@ -289,6 +289,9 @@ def _scrape_single_profile(page: Page, url: str, idx: int) -> dict:
         state="visible", timeout=10000
     )
     page.locator("h1").first.wait_for(state="visible", timeout=10000)
+    page.locator("[data-testid^='display-attribute-']").first.wait_for(
+        state="attached", timeout=10000
+    )
     try:
         page.wait_for_load_state("networkidle", timeout=5000)
     except PlaywrightTimeoutError:
@@ -474,6 +477,7 @@ return d.tagName === 'DIV' && d.children.length === 0 && /:\s*$/.test(t) && t.le
                         const parentBlock = attrEl.closest('[data-testid^="block-"]');
                         if (
                             attrEl.matches('[data-testid="display-attribute-email"]') ||
+                            attrEl.matches('[data-testid="display-attribute-map"]') ||
                             (parentBlock && handledBlocks.has(parentBlock))
                         ) {
                             return;
@@ -716,8 +720,13 @@ def scrape_profiles_data(
     all_profiles_data = list(
         {row.get("profile_url"): row for row in all_profiles_data}.values()
     )
+
+    own_url = profile_urls[0]
+    all_profiles_data = [r for r in all_profiles_data if r.get("profile_url") != own_url]
+
     all_keys: set[str] = {"profile_url", "scraped_index"}
     for row in all_profiles_data:
+        row.pop("contact_map", None)  # map copyright text, not profile data
         all_keys.update(row.keys())
 
     pinned_cols = ("display_name", "profile_url")
