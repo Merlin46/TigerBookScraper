@@ -1,5 +1,5 @@
 # TigerBook Directory Scraper
-Automated scraper for Princeton's alumni and student directory ('tigernet.princeton.edu/people'). It logs in through Princeton's CAS, scrapes every profile URL, extracts every field shown on each profile dynamically, and exports to one clean UTF-8 CSV.
+Automated scraper for Princeton's alumni and student directory ('tigernet.princeton.edu/people'). It logs in through Princeton's CAS, scrapes every profile URL, extracts every field shown on each profile dynamically, and exports to one clean UTF-8 CSV, with fields sorted alphabetically.
 
 ## Prerequisites
 - Python **3.10 or newer**
